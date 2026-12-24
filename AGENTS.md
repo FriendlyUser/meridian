@@ -25,9 +25,9 @@ telemetry and no external request. Read this before changing code.
 | `src/platform/` | `Device.ts` (`isNative()`), `Native.ts` (back button, share sheet), `Reminders.ts` (local notifications for tasks, events, system calendars and focus timer completion), `CalendarExport.ts` (per-calendar phone export & system calendar reads), `CalendarFiles.ts` (local file download/share/pick) |
 | `android/` | Capacitor project (`io.github.friendlyuser.meridian`, targetSdk 36). Native `CalendarExportPlugin.java` sits beside `MainActivity.java` |
 | `tests/` | `node --test` headless suites for core rules and calendar export |
-| `tools/` | `lint.ts`, `android/release.sh`, icon and store-screenshot scripts |
+| `tools/` | `lint.ts`, `android/release.sh`, `android/publish-play.ts`, icon and store-screenshot scripts |
 | `docs/ANDROID.md`, `store/android/` | Phone release checklist and Play listing assets |
-| `.github/workflows/` | `ci.yml` (every PR), `android.yml` (on-demand unsigned bundle), `pages.yml` (web deploy) |
+| `.github/workflows/` | `ci.yml` (every PR), `release.yml` (signed Google Play release), `android.yml` (on-demand unsigned bundle), `pages.yml` (web deploy) |
 
 ### Data model (one JSON document)
 `store.data` holds `settings`, `profile`, `lists`, `calendars`, `tasks`,
@@ -61,8 +61,10 @@ tools/android/release.sh [version]   # in WSL: build on GitHub, sign with the up
 `tools/android/release.sh` expects the commit to be pushed to `origin/main`.
 The upload key lives outside this repository in
 `C:\Users\david\.android-keys\` (Windows) and `~/.android-release/` (WSL).
-**Never commit, print or copy key material into the repository.** See
-`docs/ANDROID.md` for the full release and testing checklist.
+**Never commit, print or copy key material into the repository.** Tag pushes run
+`.github/workflows/release.yml` to build and sign with repository secrets and
+optionally publish to Google Play; see `docs/RELEASE.md` for setup and track promotion
+and `docs/ANDROID.md` for the on-device testing checklist.
 
 ## Invariants — never break these
 

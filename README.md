@@ -81,4 +81,5 @@ tools/android/release.sh
 ```
 
 How that works, what a first release needs, and what has and has not been tested is in
-[docs/ANDROID.md](docs/ANDROID.md).
+[docs/ANDROID.md](docs/ANDROID.md). For automated signed releases and optional Google
+Play publishing on a `v*` tag, see [docs/RELEASE.md](docs/RELEASE.md).

@@ -1,0 +1,134 @@
+# Signed Google Play release.
+#
+# Two ways to run:
+#   * push a version tag (v1.1.1) -> builds, signs and publishes to the "internal" track
+#   * Actions -> "Android release" -> pick a track (internal/alpha/beta/production)
+#     and an optional staged rollout for production.
+#
+# Required repository secrets for signing:
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD (ANDROID_KEY_ALIAS defaults to "upload")
+# Optional secret that enables automatic Play upload:
+#   PLAY_SERVICE_ACCOUNT_JSON  (Google Play Developer API service account key)
+# Without it the workflow still succeeds and leaves a signed, verified AAB in the artifact.
+name: Android release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version people see (default: package.json version)'
+        required: false
+        default: ''
+      version_code:
+        description: 'Version code; must exceed every previous upload (default: UTC YYMMDDHH)'
+        required: false
+        default: ''
+      track:
+        description: 'Play track to publish to'
+        required: true
+        default: internal
+        type: choice
+        options: [internal, alpha, beta, production]
+      rollout:
+        description: 'Fraction of users for a staged rollout, 0..1 (1 = 100%)'
+        required: false
+        default: '1'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Checks (lint, typecheck, tests, web build)
+        run: npm run check
+
+      - name: Copy the web app into the Android project
+        run: npx cap sync android
+
+      - name: Choose the version
+        id: version
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          NAME_INPUT: ${{ inputs.version_name }}
+          CODE_INPUT: ${{ inputs.version_code }}
+        run: |
+          NAME="${NAME_INPUT:-${TAG#v}}"
+          NAME="${NAME:-$(node -p "require('./package.json').version")}"
+          CODE="${CODE_INPUT:-$(date -u +%y%m%d%H)}"
+          [[ "$CODE" =~ ^[0-9]+$ ]] || { echo "version_code must be a whole number, got '$CODE'"; exit 1; }
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "Version $NAME ($CODE)"
+
+      - name: Build the App Bundle and debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon bundleRelease assembleDebug \
+            -PversionCode=${{ steps.version.outputs.code }} -PversionName=${{ steps.version.outputs.name }}
+
+      - name: Sign and verify the App Bundle
+        env:
+          KEY_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'upload' }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          : "${KEY_B64:?set the ANDROID_KEYSTORE_BASE64 repository secret}"
+          : "${KEY_PASS:?set the ANDROID_KEYSTORE_PASSWORD repository secret}"
+          echo "$KEY_B64" | base64 --decode > "$RUNNER_TEMP/upload-keystore.p12"
+          jarsigner -keystore "$RUNNER_TEMP/upload-keystore.p12" -storetype PKCS12 \
+            -storepass:env KEY_PASS -sigalg SHA256withRSA -digestalg SHA-256 \
+            -signedjar "$RUNNER_TEMP/meridian-signed.aab" \
+            android/app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
+          jarsigner -verify "$RUNNER_TEMP/meridian-signed.aab"
+          mkdir -p out
+          cp "$RUNNER_TEMP/meridian-signed.aab" "out/meridian-$VERSION_NAME-$VERSION_CODE.aab"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "out/meridian-$VERSION_NAME-$VERSION_CODE-debug.apk"
+          printf 'app=meridian\nversionName=%s\nversionCode=%s\ncommit=%s\n' \
+            "$VERSION_NAME" "$VERSION_CODE" "$GITHUB_SHA" > out/version.txt
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: meridian-release-${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish to Google Play
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          TRACK: ${{ inputs.track || 'internal' }}
+          ROLLOUT: ${{ inputs.rollout || '1' }}
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "PLAY_SERVICE_ACCOUNT_JSON is not set: signed AAB is in the artifact for manual Play Console upload."
+            exit 0
+          fi
+          node tools/android/publish-play.ts \
+            "out/meridian-$VERSION_NAME-$VERSION_CODE.aab" "$VERSION_CODE" "$TRACK" --rollout "$ROLLOUT"

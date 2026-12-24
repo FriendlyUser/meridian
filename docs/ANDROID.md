@@ -11,7 +11,10 @@ It is set up the way Afterlight is, and released with the same signing kit:
 |---|---|
 | `android/`, `capacitor.config.json` | The native project. Edited by hand rarely; `npx cap sync android` refreshes the web files in it |
 | `.github/workflows/android.yml` | Builds the unsigned bundle and a debug APK on GitHub (copied unchanged from the kit's template) |
-| `tools/android/release.sh` | Starts that build, downloads it and signs it (the kit's template) |
+| `.github/workflows/release.yml` | Tag/dispatch release: checks, signed AAB, artifact and optional Play upload |
+| `tools/android/release.sh` | Starts that build, downloads it and signs it; `--publish` uploads to Play |
+| `tools/android/publish-play.ts` | Zero-dependency Google Play Developer API uploader |
+| `docs/RELEASE.md` | Release pattern, versioning, secrets and track promotion |
 | `tools/android/make-icons.sh`, `tools/android/store-shots.sh`, `tools/android/art/` | Redraw the launcher icon; retake the store pictures |
 | `store/android/` | The Play listing: text, icon, feature graphic, screenshots |
 | `/home/david/claude_space/android-release/` | The signing kit, shared by every app (not in this repository) |
@@ -37,6 +40,9 @@ app before that, change `appId` and `appName` in `capacitor.config.json`, the
 
 ## Build a release
 
+See [docs/RELEASE.md](RELEASE.md) for the full release pattern (including automatic
+Play Console upload). The local signed build is:
+
 ```bash
 tools/android/release.sh
 ```
@@ -46,6 +52,7 @@ It needs everything committed and pushed. It then
 1. starts the **Android bundle** workflow,
 2. waits about five minutes and downloads the result,
 3. signs the bundle with the upload key and checks the signature.
+   Add `--publish internal` to upload it to Google Play via the Play Developer API.
 
 It leaves two files in `release/android/` (not committed):
 
