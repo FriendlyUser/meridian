@@ -303,6 +303,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 /* ---- Calendar -------------------------------------------------------------- */
 
 .cal-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.cal-layout.week-layout { grid-template-columns: minmax(0, 1fr); }
+.cal-layout.week-layout .day-panel { position: static; }
 .cal { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
 .cal-week, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .cal-week span { padding: 9px 8px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
@@ -493,6 +495,51 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .cal-pick small { display: block; color: var(--muted); font-weight: 400; font-size: 13px; }
 .cal-pick .tick { color: var(--accent); }
 
+
+/* ---- Multiple calendars and the week view ---------------------------------- */
+
+.cal-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: -4px 0 14px; }
+.cal-filter { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 500; }
+.cal-filter.on { color: var(--ink); border-color: color-mix(in srgb, var(--c, var(--accent)) 45%, var(--line-2)); background: color-mix(in srgb, var(--c, var(--accent)) 10%, var(--surface)); }
+.cal-filter .dot { width: 9px; height: 9px; }
+.cal-filter:not(.on) .dot { opacity: .35; }
+.icon-btn.on { color: var(--accent); background: var(--accent-soft); }
+.cal-manage { display: grid; gap: 10px; }
+.cal-manage-row { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.cal-manage-top { display: flex; gap: 6px; align-items: center; }
+.cal-manage-top input[type="text"] { flex: 1; min-width: 0; font-weight: 600; background: var(--surface); }
+.cal-manage-bottom { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.field.inline { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+.field.inline select { width: auto; }
+.cal-add { display: flex; gap: 8px; margin-top: 14px; }
+.cal-add input { flex: 1; }
+.cal-map-list { display: grid; gap: 4px; padding: 2px 0 10px; }
+.cal-map-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 9px; background: var(--surface-2); }
+.cal-map-row > span { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; }
+.cal-map-row small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+.settings-row select { max-width: 220px; }
+
+.week { display: grid; grid-template-columns: 58px minmax(0, 1fr); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+.wk-gutter { display: flex; flex-direction: column; }
+.wk-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); overflow-x: auto; }
+.wk-head { height: 46px; padding: 6px 4px; border: 0; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--ink-2); cursor: pointer; }
+.wk-head span { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.wk-head b { font-size: 14px; }
+.wk-col.today .wk-head b { background: var(--accent); color: var(--accent-ink); border-radius: 50%; width: 24px; height: 24px; display: grid; place-items: center; }
+.wk-col.sel { background: var(--accent-soft); }
+.wk-allday, .wk-allday-label { min-height: 28px; padding: 3px 4px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 2px; align-content: flex-start; }
+.wk-allday-label { font-size: 10px; color: var(--muted); align-items: center; }
+.wk-allday .cal-chip { font-size: 10px; line-height: 1.3; padding: 0 4px; }
+.wk-body { position: relative; cursor: crosshair; border-right: 1px solid var(--line); }
+.wk-hour-labels { display: flex; flex-direction: column; }
+.wk-hour-labels span { height: 48px; font-size: 10px; color: var(--muted); text-align: right; padding: 2px 6px 0 0; }
+.wk-gridline { position: absolute; left: 0; right: 0; height: 48px; border-top: 1px solid var(--line); pointer-events: none; }
+.wk-gridline:first-child { border-top: 0; }
+.wk-ev { position: absolute; left: 3px; right: 3px; z-index: 1; overflow: hidden; padding: 3px 5px; border: 0; border-left: 3px solid var(--c, var(--accent)); border-radius: 4px 6px 6px 4px; background: color-mix(in srgb, var(--c, var(--accent)) 18%, var(--surface)); text-align: left; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; gap: 1px; }
+.wk-ev b { font-size: 11.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-ev small { font-size: 10px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-ev .dot { width: 7px; height: 7px; flex: none; }
+
 /* ---- Phones ---------------------------------------------------------------- */
 
 @media (max-width: 860px) {
@@ -523,6 +570,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
   .cal-chip.task { background: var(--line-2); }
   .cal-chip.task::before { content: none; }
   .cal-more, .cal-marks { display: none; }
+  .cal-filters { margin: 0 -14px 12px; padding: 0 14px; flex-wrap: nowrap; overflow-x: auto; }
+  .cal-filter { flex: none; }
+  .wk-days { grid-template-columns: repeat(7, minmax(92px, 1fr)); }
   .day-panel { position: static; }
   .habit-row { grid-template-columns: minmax(0, 1fr) repeat(7, 32px); gap: 3px; padding: 8px; }
   .habit-row .habit-stat { display: none; }

@@ -14,7 +14,7 @@ and keeping the ideas that work with no backend:
 | **Today** | The day as a timeline of events and timed tasks with the free time between them, what is left to do, overdue items, and suggestions to pull in | Structured, Microsoft To Do's My Day |
 | **Tasks** | Lists, steps, priorities, repeats and planned focus sessions; seen as a list, a board, or an urgent/important matrix | Todoist, TickTick, Trello |
 | **Quick add** | Type `Submit report every friday 4pm #work !1` and the date, time, repeat, list and priority are read from the line | Todoist |
-| **Calendar** | A month of events and due tasks, with a journal note per day | Google Calendar, ColorNote |
+| **Calendar** | Several colour-coded calendars in a month or week view, calendar filters, per-calendar and per-event reminders, events and due tasks, a journal note per day, and local `.ics` / `.json` export & reimport | Google Calendar, ColorNote |
 | **Notes** | Coloured notes and checklists, pinned and archived, linked with `[[Title]]`, and lockable with a passcode (AES-GCM, key from PBKDF2) | ColorNote, Google Keep |
 | **Habits** | Daily, set-day and N-times-a-week habits with streaks, a strength score that forgives a missed day, and an 18-week history | Loop Habit Tracker |
 | **Focus** | A session timer tied to a task; a plant grows as it runs and joins the day's garden when it ends | Focus To-Do, Forest |
@@ -22,8 +22,11 @@ and keeping the ideas that work with no backend:
 
 Also: search and commands on `Ctrl K`, keyboard shortcuts (`?` lists them), light and
 dark themes, reminders, and a backup file you can save and restore from Settings. In the
-Android app, Settings → *Phone calendar* copies events and open tasks into a calendar on the
-phone; choose a Google calendar and Android's own sync takes them to Google Calendar.
+Android app, Settings → *Phone calendars* connects each Meridian calendar (and Tasks) to
+its own calendar on the phone; choose a Google calendar and Android's own sync takes them
+to Google Calendar. You can also opt into notifications for events you made in the phone's
+own calendars. In the Android app a local notification also arrives when a focus
+session or break ends, even with the app in the background. Any calendar can also be exported to an `.ics` file (for other calendar apps) or a Meridian `.json` file and imported back into a new or existing calendar.
 
 Left out on purpose because they need a server or belong to another kind of app:
 sync, sharing, AI assistants, cloud storage, document scanning and office file editing.
@@ -33,21 +36,26 @@ sync, sharing, AI assistants, cloud storage, document scanning and office file e
 ```bash
 npm install
 npm run dev        # http://localhost:8770
-npm test           # headless tests for quick add, repeats, habits, levels, calendar export
-npm run typecheck  # tsc over the plain JavaScript (JSDoc types, nothing emitted)
+npm run lint       # syntax and offline checks (no network calls, no telemetry)
+npm test           # headless tests for quick add, repeats, calendars, habits, levels, export
+npm run typecheck  # tsc over the TypeScript source (nothing emitted)
 npm run build      # bundle into dist/ for any static host
+npm run check      # all four checks above
 ```
 
-The app is plain ES modules with no framework. Vite serves them in development and
-bundles them for release; that is the whole toolchain.
+Every pull request runs the same four checks in `.github/workflows/ci.yml`. See
+[AGENTS.md](AGENTS.md) for the repository map, data model and invariants for AI agents.
+
+The app is TypeScript ES modules with no framework. Node runs the source directly
+and Vite serves it in development and bundles it for release.
 
 ```
 index.html, css/style.css
 src/main.js            start-up and the keyboard
 src/core/              data and rules, no DOM: store, model, quickadd, timer, vault, seed, calexport
-src/ui/                shell and router, dialogs, shared parts, search, icons
+src/ui/                shell and router, dialogs, shared parts, calendar manager, search, icons
 src/views/             one file per screen
-src/platform/          what differs inside the Android app: back button, sharing, reminders, calendar
+src/platform/          what differs inside the Android app: back button, sharing, reminders, phone calendars
 tests/                 node --test
 android/               the Capacitor project
 tools/android/         release and icon scripts
@@ -56,6 +64,7 @@ tools/android/         release and icon scripts
 ## Where the data lives
 
 One JSON document in the browser's (or the app's) `localStorage`, key `meridian.v1`.
+Older backups without multiple calendars are upgraded automatically when loaded.
 Settings → *Back up* writes it to a file and *Restore* reads one back. Clearing the
 site's data, or the app's storage, erases it, so keep a backup.
 

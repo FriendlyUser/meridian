@@ -126,6 +126,71 @@ public class CalendarExportPlugin extends Plugin {
         call.resolve(result);
     }
 
+    /**
+     * Upcoming entries from the phone's own calendars, for optional system calendar
+     * notifications. Meridian's own exported rows are excluded, so the app never
+     * reminds twice for an event it exported itself.
+     */
+    @PluginMethod
+    public void upcoming(PluginCall call) {
+        if (!allowed(call)) return;
+        int days = call.getInt("days", 1);
+        if (days < 1) days = 1;
+        if (days > 14) days = 14;
+        long now = System.currentTimeMillis();
+        long until = now + days * 86400000L;
+        StringBuilder where = new StringBuilder()
+            .append(Events.DTSTART).append(" >= ? AND ").append(Events.DTSTART).append(" <= ? AND ")
+            .append(Events.DELETED).append(" = 0 AND ")
+            .append(Events.ORIGINAL_ID).append(" IS NULL AND ")
+            .append("(").append(Events.DESCRIPTION).append(" IS NULL OR ").append(Events.DESCRIPTION)
+            .append(" NOT LIKE ?)");
+        ArrayList<String> args = new ArrayList<>();
+        args.add(String.valueOf(now));
+        args.add(String.valueOf(until));
+        args.add("%" + REF + "%");
+        try {
+            JSArray ids = call.getArray("calendarIds", new JSArray());
+            if (ids.length() > 0) {
+                StringBuilder in = new StringBuilder();
+                for (int i = 0; i < ids.length(); i++) {
+                    if (i > 0) in.append(",");
+                    in.append("?");
+                    args.add(String.valueOf(ids.getLong(i)));
+                }
+                where.append(" AND ").append(Events.CALENDAR_ID).append(" IN (").append(in).append(")");
+            }
+        } catch (Exception e) {
+            call.reject("Invalid calendar ids: " + e.getMessage());
+            return;
+        }
+        String[] columns = {
+            Events._ID, Events.CALENDAR_ID, Events.TITLE, Events.DESCRIPTION,
+            Events.EVENT_LOCATION, Events.DTSTART, Events.ALL_DAY
+        };
+        JSArray rows = new JSArray();
+        try (Cursor c = getContext().getContentResolver().query(
+                Events.CONTENT_URI, columns, where.toString(), args.toArray(new String[0]), Events.DTSTART + " ASC")) {
+            while (c != null && c.moveToNext()) {
+                JSObject row = new JSObject();
+                row.put("id", c.getLong(0));
+                row.put("calendarId", c.getLong(1));
+                row.put("title", c.getString(2));
+                row.put("description", c.isNull(3) ? "" : c.getString(3));
+                row.put("location", c.getString(4));
+                row.put("dtstart", c.getLong(5));
+                row.put("allDay", c.getInt(6) == 1);
+                rows.put(row);
+            }
+        } catch (Exception e) {
+            call.reject("Could not read the calendar: " + e.getMessage());
+            return;
+        }
+        JSObject result = new JSObject();
+        result.put("events", rows);
+        call.resolve(result);
+    }
+
     /** Apply a plan from calexport.js: { calendarId, add: [row], change: [{ id, row }], remove: [id] }. */
     @PluginMethod
     public void apply(PluginCall call) {

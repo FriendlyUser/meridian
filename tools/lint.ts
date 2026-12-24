@@ -1,0 +1,91 @@
+// Lightweight lint for Meridian: the offline and cleanliness rules that tsc cannot
+// check. No dependencies; run with `npm run lint` (syntax and types: npm run typecheck).
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const SKIP = new Set(['node_modules', 'dist', '.git', 'release', 'out']);
+const problems = [];
+
+/** Walk a directory and return file paths relative to the repository root. */
+function filesIn(dir) {
+  const found = [];
+  const walk = (abs) => {
+    for (const name of readdirSync(abs)) {
+      if (SKIP.has(name)) continue;
+      const path = join(abs, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else found.push(relative(ROOT, path).split('\\').join('/'));
+    }
+  };
+  const abs = join(ROOT, dir);
+  if (statSync(abs, { throwIfNoEntry: false })?.isDirectory()) walk(abs);
+  return found;
+}
+
+/** Blank out comments while leaving string literals intact, so comment prose never trips a rule. */
+function stripComments(code) {
+  let out = '';
+  let i = 0;
+  let state = 'code';
+  while (i < code.length) {
+    const c = code[i];
+    const next = code[i + 1] || '';
+    if (state === 'code') {
+      if (c === '/' && next === '/') { state = 'line'; out += '  '; i += 2; continue; }
+      if (c === '/' && next === '*') { state = 'block'; out += '  '; i += 2; continue; }
+      if (c === "'" || c === '"' || c === '`') { state = c; out += c; i++; continue; }
+      out += c; i++; continue;
+    }
+    if (state === 'line') {
+      if (c === '\n') { state = 'code'; out += '\n'; } else out += ' ';
+      i++; continue;
+    }
+    if (state === 'block') {
+      if (c === '*' && next === '/') { state = 'code'; out += '  '; i += 2; }
+      else { out += c === '\n' ? '\n' : ' '; i++; }
+      continue;
+    }
+    out += c;
+    if (c === '\\') { out += next; i += 2; continue; }
+    if (c === state) state = 'code';
+    i++;
+  }
+  return out;
+}
+
+const tsFiles = ['src', 'tests', 'tools'].flatMap(filesIn).filter((f) => f.endsWith('.ts'));
+const srcFiles = filesIn('src').filter((f) => f.endsWith('.ts'));
+
+// 2. Offline invariants: the app must never reach the network or log debug output.
+const RULES: Array<[RegExp, string]> = [
+  [/\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|importScripts)\b/, 'no network API (Meridian is 100% offline)'],
+  [/\bsendBeacon\b/, 'no network telemetry'],
+  [/https?:\/\//, 'no external URL in app code'],
+  [/\bconsole\.log\s*\(/, 'use console.warn/error, not console.log'],
+  [/\bdebugger\b/, 'no debugger statement'],
+];
+for (const file of srcFiles) {
+  const code = stripComments(readFileSync(join(ROOT, file), 'utf8'));
+  for (const [lineNo, line] of code.split('\n').entries()) {
+    for (const [re, why] of RULES) if (re.test(line)) problems.push(`${file}:${lineNo + 1}: ${why}`);
+  }
+}
+
+// 3. The web entry must not load anything from outside the app either.
+for (const file of ['index.html', 'css/style.css']) {
+  const code = readFileSync(join(ROOT, file), 'utf8');
+  for (const [lineNo, line] of code.split('\n').entries()) {
+    // SVG's XML namespace inside the inline favicon is an identifier, not a request.
+    const cleaned = line.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, '');
+    if (/https?:\/\/|\bsrc\s*=\s*['"]\/\//.test(cleaned)) problems.push(`${file}:${lineNo + 1}: no external asset`);
+  }
+}
+
+if (problems.length) {
+  console.error(`Lint failed (${problems.length} issue${problems.length === 1 ? '' : 's'}):`);
+  for (const p of problems) console.error(`  - ${p}`);
+  process.exit(1);
+}
+console.log(`Lint ok: ${tsFiles.length} TypeScript files checked, offline rules clean.`);

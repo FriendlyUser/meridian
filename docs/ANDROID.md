@@ -73,19 +73,33 @@ its first compile happens on GitHub and its first launch is yours. Check, in thi
 4. The back button closes a dialog, then returns to Today, then leaves the app.
 5. Settings → Reminders → *Turn on* asks for notification permission; a task given a
    time a few minutes ahead produces a notification with the app closed. Reminders are
-   scheduled as inexact alarms, so a minute or two late is expected.
+   scheduled as inexact alarms, so a minute or two late is expected. Start a 1-minute
+   focus session (or set Focus → work to 1 minute in Settings if needed) and put the app
+   in the background: a “Focus complete” notification arrives when it ends.
 6. Settings → *Back up* opens the share sheet with a `.json` file; *Restore* reads it back.
 7. Locking a note works (it needs a secure page; the app's own `https://localhost` is one).
-8. Settings → *Phone calendar* → *Choose calendar* asks for calendar access and lists the
-   phone's calendars, Google ones first. Pick your Google calendar: the toast says how many
-   items were added, and they appear in the Google Calendar app (and, after a sync, on
+8. Settings → *Calendars* → *Manage*: add a second calendar, give it a colour and a
+   reminder lead time, hide it in the calendar filter strip, and check that its events
+   still export to the phone if a phone calendar is connected.
+9. Settings → *Calendars* → *Export*: choose a calendar and `.ics` or `.json`; the
+   share sheet opens with the file. *Import* picks that file back up, previews the
+   event count and lets you create a new calendar or merge into an existing one
+   (with a replace option for `.json`). Reimporting the same file updates by id
+   instead of duplicating events.
+10. Settings → *Phone calendars* → *Connect* asks for calendar access and lists the phone's
+   calendars, Google ones first. Connect Personal, a second Meridian calendar and *Tasks*
+   to different phone calendars: each toast says how many items were added, and they
+   appear in the corresponding calendar (and, for Google accounts, after sync on
    calendar.google.com). Check a timed event, an all-day event that spans several days, a
    repeating event, and a task with and without a time. Then:
-   - *Export now* again with nothing changed says the calendar is up to date.
+   - *Export all* again with nothing changed says all calendars are up to date.
    - Edit an event in Meridian, tick off a task, delete an event, and export: the calendar
-     follows (the ticked task disappears from it).
-   - An event you made yourself in that calendar is never touched.
-   - *Change* to another calendar moves Meridian's items there; *Remove* takes them out.
+     follows (the ticked task disappears from it), and no other mapping's rows are touched.
+   - An event you made yourself in a connected calendar is never touched.
+   - *Change* to another calendar moves only that mapping's rows; *Remove* takes them out.
+   - *Phone calendar notifications* → *Turn on* schedules notifications for events you
+     made in the phone's own calendars, using the lead time and calendar choices there.
+     Meridian's own exported rows are skipped so nothing is notified twice.
    - Whether Google adds its default notifications to exported events (on top of Meridian's
      own reminders). If it does and that is unwanted, the plugin can write `HAS_ALARM = 0`
      explicitly or remove them after insert.
@@ -96,24 +110,27 @@ at the top of `css/style.css`.
 
 ## How the app differs from the web page
 
-- **Reminders** (`src/platform/Reminders.js`) become real notifications that arrive
+- **Reminders** (`src/platform/Reminders.ts`) become real notifications that arrive
   with the app closed. On the web they only show while the tab is open.
-- **Back up** (`src/platform/Native.js`) writes the file to the app's cache and opens
+- **Back up** (`src/platform/Native.ts`) writes the file to the app's cache and opens
   the share sheet, because a WebView has no downloads.
 - **Back button**: closes what is open, then goes to Today, then minimises the app.
-- **Phone calendar** (`src/platform/CalendarExport.js`, `src/core/calexport.js`, and the
-  native `CalendarExportPlugin.java` beside `MainActivity.java`) copies events and open
-  tasks that have a day into a calendar the person chooses, through Android's Calendar
-  Provider. The app makes no network request for it: if the calendar belongs to a Google
-  account, Android's own sync takes the events to Google Calendar. It is one way, with
-  Meridian as the source. Each export adds, updates and removes entries so the calendar
-  matches. Meridian recognises its own entries by the line
-  `From Meridian (meridian:e:<id>)` at the end of each description, which survives
-  Google's sync, so a new phone restored from a backup still finds them. The native side
-  refuses to change or delete any entry without that line, so nothing the person made
-  can be touched. Repeating events are written with an RRULE. Repeating tasks export only
-  their current day, because Meridian adds the next one when a task is ticked off.
-  Colours are not exported: Google calendars accept only their own palette.
+- **Phone calendars** (`src/platform/CalendarExport.ts`, `src/core/calexport.ts`, and the
+  native `CalendarExportPlugin.java` beside `MainActivity.java`) copy each Meridian
+  calendar's events, plus open tasks with a day, into a phone calendar of the person's
+  choosing, through Android's Calendar Provider. The app makes no network request for it:
+  if a calendar belongs to a Google account, Android's own sync takes the events to Google
+  Calendar. It is one way, with Meridian as the source. Each export adds, updates and
+  removes entries so the connected calendar matches, planning each mapping independently.
+  Meridian recognises its own entries by `From Meridian (meridian:e:<id>)` or
+  `(meridian:t:<id>)` at the end of each description, which survives Google's sync, so a
+  new phone restored from a backup still finds them. The native side refuses to change or
+  delete any entry without that line, so nothing the person made can be touched. The
+  plugin's `upcoming` method also reads future entries from the phone's own calendars
+  (excluding Meridian's rows) when *Phone calendar notifications* is enabled.
+  Repeating events are written with an RRULE. Repeating tasks export only their current
+  day, because Meridian adds the next one when a task is ticked off. Colours are not
+  exported: Google calendars accept only their own palette.
 - **Data** is in the app's own storage and is included in Android's device backup
   (`allowBackup`), which is what brings it back on a new phone.
 - **Permissions**: Internet (required by the WebView; the app contacts nothing),

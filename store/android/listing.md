@@ -31,7 +31,9 @@ PLAN THE DAY
 • Today shows your day as a timeline: events, timed tasks and the free time between them.
 • Overdue tasks and suggestions sit beside it, one tap from today's plan.
 • A week strip moves the whole view to any other day.
-• Copy your events and tasks into your phone's calendar, including Google Calendar.
+• Organise events in several colour-coded calendars, seen as a month or a week.
+• Connect each calendar (and your tasks) to its own phone or Google calendar, and optionally get notifications for phone-calendar events.
+• Export any calendar as an .ics or Meridian file and import it back whenever you like.
 
 TASKS THE WAY YOU THINK
 • Type "Submit report every friday 4pm #work !1" and the date, time, repeat, list and priority are filled in for you.
@@ -51,6 +53,7 @@ HABITS THAT FORGIVE
 FOCUS, ONE THING AT A TIME
 • A session timer tied to the task you are working on.
 • A plant grows while you focus and joins the day's garden when you finish.
+• A notification tells you when a session or break ends, even with the app closed.
 • Short and long breaks, and a record of where your focus time went.
 
 SEE IT ADD UP
