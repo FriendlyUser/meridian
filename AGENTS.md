@@ -69,9 +69,14 @@ and `docs/ANDROID.md` for the on-device testing checklist.
 ## Invariants — never break these
 
 1. **100% offline.** No `fetch`, `XMLHttpRequest`, `WebSocket`, telemetry,
-   CDN assets or external URLs in app code. `npm run lint` enforces this.
+   CDN assets or external URLs in app code. `npm run lint` enforces this; the
+   only exception is the single exact literal `https://github.com/FriendlyUser/meridian`
+   in `src/platform/RepositoryLink.ts`, which is opened in the device's browser
+   only when the person taps *Open repository* in Settings (via the native
+   `About` plugin on Android, `window.open` on web) — Meridian makes no request.
    Capacitor plugins may talk only to local Android providers (Calendar Provider,
-   LocalNotifications, Filesystem, Share). If a phone calendar is a Google
+   LocalNotifications, Filesystem, Share) or hand that one URL to Android's
+   `ACTION_VIEW`. If a phone calendar is a Google
    calendar, Android's own sync moves the rows — Meridian contacts nothing.
 2. **Locked notes stay encrypted at rest.** `core/vault.ts` seals them with
    AES-GCM using a PBKDF2-derived key. The passcode is never stored, never logged

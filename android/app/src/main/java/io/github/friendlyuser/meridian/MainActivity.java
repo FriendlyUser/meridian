@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // Plugins that live in this app, rather than in an npm package, register here.
         registerPlugin(CalendarExportPlugin.class);
+        registerPlugin(AboutPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

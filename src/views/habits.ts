@@ -29,10 +29,12 @@ function row(h, days) {
       <button class="habit-name" data-open="${h.id}" aria-label="${esc(h.name)}: details">
         <i class="dot"></i><span>${esc(h.name) || 'Untitled'}<small>${esc(scheduleText(h))}</small></span>
       </button>
-      ${days.map((d) => `
-        <button class="habit-cell ${h.log[d] ? 'done' : ''} ${habitDue(h, d) ? '' : 'off'}" data-habit="${h.id}" data-day="${d}" ${d > day ? 'disabled' : ''}
-          aria-label="${esc(h.name)}, ${esc(fmtDate(d))}: ${h.log[d] ? 'done' : 'not done'}" aria-pressed="${!!h.log[d]}">${icon('check', 16)}</button>`).join('')}
-      <div class="habit-stat"><b>${streak} ${unit(h, streak)}</b>${strength}% strong</div>
+      ${days.map((d) => {
+        const status = d > day ? 'upcoming' : h.log[d] ? 'done' : habitDue(h, d) ? 'not done' : 'day off';
+        return `<button class="habit-cell ${h.log[d] ? 'done' : ''} ${habitDue(h, d) ? '' : 'off'}" data-habit="${h.id}" data-day="${d}" ${d > day ? 'disabled' : ''}
+          aria-label="${esc(h.name)}, ${esc(fmtDate(d))}: ${status}" aria-pressed="${!!h.log[d]}">${icon('check', 16)}</button>`;
+      }).join('')}
+      <div class="habit-stat" role="img" aria-label="${esc(h.name)}: ${streak} ${unit(h, streak)} streak, ${strength}% strong"><b>${streak} ${unit(h, streak)}</b>${strength}% strong</div>
     </div>`;
 }
 
@@ -74,11 +76,16 @@ function heatmap(h) {
   const day = today();
   const start = addDays(startOfWeek(day, weekStart), -7 * 17);
   const cells = [];
+  let done = 0;
+  let due = 0;
   for (let d = start; d <= addDays(startOfWeek(day, weekStart), 6); d = addDays(d, 1)) {
     const state = d > day ? 'future' : h.log[d] ? 'done' : habitDue(h, d) ? '' : 'off';
-    cells.push(`<i class="${state}" data-tip-value="${h.log[d] ? 'Done' : state === 'off' ? 'Day off' : 'Missed'}" data-tip="${esc(fmtDate(d))}"></i>`);
+    const value = h.log[d] ? 'Done' : state === 'off' ? 'Day off' : state === 'future' ? 'Upcoming' : 'Missed';
+    if (state === 'done') done++;
+    if (d <= day && habitDue(h, d)) due++;
+    cells.push(`<i class="${state}" role="img" aria-label="${esc(`${fmtDate(d)}: ${value}`)}" data-tip-value="${value}" data-tip="${esc(fmtDate(d))}"></i>`);
   }
-  return `<div class="heat" style="--c: ${colorVar(h.color)}" role="img" aria-label="Check-ins over the last 18 weeks">${cells.join('')}</div>`;
+  return `<div class="heat" style="--c: ${colorVar(h.color)}" role="group" aria-label="${esc(h.name)}, check-ins over the last 18 weeks: ${done} done of ${due} due days">${cells.join('')}</div>`;
 }
 
 function openHabit(habit, rerender, isNew = false) {

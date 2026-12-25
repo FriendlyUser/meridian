@@ -8,6 +8,24 @@ import { timer } from '../core/timer.ts';
 import { lockVault } from '../core/vault.ts';
 import { closeTop } from '../ui/overlay.ts';
 
+/**
+ * Open the one allowlisted repository URL in the device's browser, outside the
+ * WebView: server.allowNavigation is empty on Android, so window.open there is
+ * blocked. The native plugin rejects any URL other than that exact constant.
+ * @returns true on native, false on web (where the caller uses window.open).
+ */
+export async function openUrl(url: string): Promise<boolean> {
+  if (!isNative()) return false;
+  try {
+    const { registerPlugin } = await import('@capacitor/core');
+    const About = registerPlugin<{ openUrl(options: { url: string }): Promise<void> }>('About');
+    await About.openUrl({ url });
+  } catch (e: any) {
+    console.warn(`About: ${e?.message || e}`);
+  }
+  return true;
+}
+
 /** Wire the device's back button and the app coming back from the background. */
 export async function initNative() {
   if (!isNative()) return;

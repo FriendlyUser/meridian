@@ -21,7 +21,9 @@ and keeping the ideas that work with no backend:
 | **Progress** | Points and levels for finished tasks, habits and focus time, with daily charts | Habitica |
 
 Also: search and commands on `Ctrl K`, keyboard shortcuts (`?` lists them), light and
-dark themes, reminders, and a backup file you can save and restore from Settings. In the
+dark themes, reminders, and a backup file you can save and restore from Settings.
+Settings → *About Meridian* has an *Open repository* link that opens the public
+source repository in your browser only when tapped; the app makes no request itself. In the
 Android app, Settings → *Phone calendars* connects each Meridian calendar (and Tasks) to
 its own calendar on the phone; choose a Google calendar and Android's own sync takes them
 to Google Calendar. You can also opt into notifications for events you made in the phone's

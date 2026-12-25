@@ -12,6 +12,8 @@ import { openModal, popMenu, toast } from '../ui/overlay.ts';
 const R = 92;
 const C = 2 * Math.PI * R;
 const growth = () => Math.min(4, Math.floor(timer.progress() * 5));
+const STAGES = ['seed', 'sprout', 'seedling', 'flower', 'tree'];
+const plantLabel = (stage) => `Focus plant, ${STAGES[stage] || 'seed'}, stage ${stage} of 4`;
 
 function timerCard() {
   const s = timer.state;
@@ -31,7 +33,7 @@ function timerCard() {
           <circle class="prog" data-prog cx="100" cy="100" r="${R}" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - timer.progress())).toFixed(2)}"/>
         </svg>
         <div class="ring-center">
-          ${work ? `<div class="ring-plant" data-plant data-stage="${growth()}">${plant(growth())}</div>` : ''}
+          ${work ? `<div class="ring-plant" data-plant data-stage="${growth()}" role="img" aria-label="${esc(plantLabel(growth()))}">${plant(growth())}</div>` : ''}
           <div class="ring-time" data-time role="timer" aria-label="Time left">${clockText()}</div>
           <div class="ring-label">${s.running ? (work ? 'Stay with it' : 'Rest') : timer.begun() ? 'Paused' : `${cfg[s.mode]} min ${work ? 'of focus' : 'break'}`}</div>
         </div>
@@ -74,7 +76,8 @@ function sidePanel() {
       ${sessions.length
         ? `<div class="garden">${sessions.map((s) => {
             const at = new Date(s.at);
-            return `<div class="plant" tabindex="0" data-tip-value="${s.minutes} min" data-tip="${esc(`${s.label || 'No task'} · ${fmtTime(`${pad(at.getHours())}:${pad(at.getMinutes())}`, hour12)}`)}">${plant(plantStage(s.minutes))}</div>`;
+            const tip = `${s.label || 'No task'} · ${fmtTime(`${pad(at.getHours())}:${pad(at.getMinutes())}`, hour12)}`;
+            return `<div class="plant" tabindex="0" role="img" aria-label="${esc(`${s.minutes} min, ${tip}`)}" data-tip-value="${s.minutes} min" data-tip="${esc(tip)}">${plant(plantStage(s.minutes))}</div>`;
           }).join('')}</div>`
         : `<p class="muted">Nothing planted yet. Finish a ${focus.work}-minute session and something grows here; longer sessions grow bigger.</p>`}
     </section>
@@ -89,7 +92,7 @@ function sidePanel() {
         <div class="chart-sub">Focus minutes by list, last 7 days</div>
         <div class="hbars">${rowsByList.map(([key, mins]) => {
           const list = key ? listOf(key) : null;
-          return `<div class="hbar" tabindex="0" data-tip-value="${fmtDuration(mins)}" data-tip="${esc(list ? list.name : 'No task')}">
+          return `<div class="hbar" tabindex="0" role="img" aria-label="${esc(`Focus time by list, ${list ? list.name : 'No task'}: ${fmtDuration(mins)}`)}" data-tip-value="${fmtDuration(mins)}" data-tip="${esc(list ? list.name : 'No task')}">
             <span class="name">${list ? `<i class="dot" style="--c: ${colorVar(list.color)}"></i>` : ''}${esc(list ? list.name : 'No task')}</span>
             <span class="track"><i style="width:${(mins / top) * 100}%"></i></span>
             <span class="val">${fmtDuration(mins)}</span>
@@ -149,7 +152,7 @@ export function mount(el) {
     time.textContent = clockText();
     el.querySelector('[data-prog]')?.setAttribute('stroke-dashoffset', (C * (1 - timer.progress())).toFixed(2));
     const grown = (el.querySelector('[data-plant]') as HTMLElement|null);
-    if (grown && Number(grown.dataset.stage) !== growth()) { grown.dataset.stage = String(growth()); grown.innerHTML = plant(growth()); }
+    if (grown && Number(grown.dataset.stage) !== growth()) { grown.dataset.stage = String(growth()); grown.innerHTML = plant(growth()); grown.setAttribute('aria-label', plantLabel(growth())); }
   });
 
   el.addEventListener('click', (e) => {

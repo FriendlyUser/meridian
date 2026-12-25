@@ -146,6 +146,15 @@ function sidePanel() {
 function html() {
   const isToday = sel === today();
   const lv = levelInfo();
+  const nextStep = eventsOn(sel).length === 0 && tasksOn(sel).length === 0 && store.data.tasks.length === 0
+    ? `
+    <div class="card" style="margin-bottom:18px;padding:12px 16px">
+      <div class="row">
+        <span class="meta" style="background:var(--accent);color:var(--accent-ink)">Next step</span>
+        <span class="grow muted">Nothing planned yet — follow the 5 steps in <a href="#/progress">Your progression</a> to get going.</span>
+        <a class="btn small" href="#/progress">See steps</a>
+      </div>
+    </div>` : '';
   const level = `
     <a class="level-chip" href="#/progress" title="${lv.toNext} points to level ${lv.level + 1}">
       <b>Level ${lv.level}</b>
@@ -156,6 +165,7 @@ function html() {
     ${viewHead(isToday ? greeting() : fmtDate(sel, { long: true }), isToday ? esc(fmtDate(sel, { long: true })) : `${esc(relDay(sel))} · <a href="#/today" data-day="${today()}">Back to today</a>`, level)}
     ${weekStrip()}
     ${quickAdd(`Add a task for ${isToday ? 'today' : relDay(sel)} — try “Call Sam 3pm #work !1”`)}
+    ${nextStep}
     <div class="today-grid">
       ${timeline()}
       <div class="stack">${sidePanel()}</div>

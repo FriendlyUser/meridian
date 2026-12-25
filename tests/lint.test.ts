@@ -38,6 +38,26 @@ test('lintSource: external URLs and remote dynamic imports fail', () => {
   }
 });
 
+test('lintSource: exact repository URL allowed only in RepositoryLink.ts', () => {
+  const url = 'https://github.com/FriendlyUser/meridian';
+  const allowed = `export const REPOSITORY_URL = '${url}';
+window.open(REPOSITORY_URL, '_blank', 'noopener,noreferrer');
+`;
+  assert.deepEqual(lintSource(allowed, 'src/platform/RepositoryLink.ts'), []);
+  assert.deepEqual(lintSource(allowed, 'src/views/settings.ts'), [
+    'src/views/settings.ts:1: no external URL in app code',
+  ]);
+  for (const bad of [
+    `const url = '${url}/issues';`,
+    `const url = '${url}.example.com';`,
+    `const url = 'https://example.com';`,
+    `await import('${url}');`,
+  ]) {
+    const problems = lintSource(bad, 'src/platform/RepositoryLink.ts');
+    assert.ok(problems.length > 0, bad + ' should be rejected even in the allowlisted file');
+  }
+});
+
 test('lintSource: debug statements fail and line numbers are reported', () => {
   const problems = lintSource(`const x = 1;
 console.log(x);

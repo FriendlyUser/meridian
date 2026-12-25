@@ -7,6 +7,7 @@ import { seed } from '../core/seed.ts';
 import { calendarOf } from '../core/model.ts';
 import { isNative } from '../platform/Device.ts';
 import { shareFile } from '../platform/Native.ts';
+import { openRepository } from '../platform/RepositoryLink.ts';
 import { setReminders, remindersNote } from '../platform/Reminders.ts';
 import {
   canExportToCalendar, calendarAccess, phoneCalendars, savedCalendar,
@@ -259,6 +260,57 @@ async function calendarStep(step, redraw) {
   }
 }
 
+/** Dedicated, explicit confirmation before erasing the whole workspace. */
+function openEraseDialog(onErased: () => void) {
+  const s = store.data.settings as typeof store.data.settings & { lastBackup?: number | null };
+  const backupStatus = (): string => s.lastBackup
+    ? `Last backed up ${ago(s.lastBackup)} (${new Date(s.lastBackup).toLocaleString()}).`
+    : 'No backup has been made yet.';
+  let acknowledged = false;
+  const modal = openModal({
+    title: 'Erase everything on this device?',
+    body: `
+      <p style="margin-top:0"><strong>This cannot be undone.</strong> <span data-backup-status>${esc(backupStatus())}</span></p>
+      <p>Erase everything deletes:</p>
+      <ul style="margin-top:0;padding-left:22px">
+        <li>Tasks and lists</li>
+        <li>Notes, including locked notes</li>
+        <li>Calendars and events</li>
+        <li>Habits and habit history</li>
+        <li>Focus history</li>
+        <li>Settings</li>
+        <li>Any saved phone-calendar mappings</li>
+      </ul>
+      <p class="muted" style="font-size:13px">Copies already added to phone calendars are not removed from those calendars — only Meridian's saved mappings to them are cleared. <em>Add samples</em> does something different: it only adds a few example tasks, notes and habits.</p>
+      <p><button class="btn" data-backup-first>${icon('download', 18)}Back up first</button></p>
+      <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer">
+        <input type="checkbox" data-erase-ack style="margin-top:3px">
+        <span>I have a backup / understand this cannot be undone</span>
+      </label>`,
+    footer: '<span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn danger" data-erase-yes disabled>Erase everything</button>',
+  });
+  const status = modal.body.querySelector('[data-backup-status]') as HTMLElement;
+  const ack = modal.body.querySelector('[data-erase-ack]') as HTMLInputElement;
+  const yes = modal.el.querySelector('[data-erase-yes]') as HTMLButtonElement;
+  (modal.body.querySelector('[data-backup-first]') as HTMLElement).addEventListener('click', async () => {
+    await exportBackup();
+    status.textContent = backupStatus();
+  });
+  ack.addEventListener('change', () => {
+    acknowledged = ack.checked;
+    yes.disabled = !acknowledged;
+  });
+  yes.addEventListener('click', () => {
+    if (!acknowledged) return;
+    store.reset();
+    applyTheme();
+    toast('Everything was erased.');
+    modal.close();
+    onErased();
+  });
+  return modal;
+}
+
 const seg = (key, options, current) => `
   <div class="seg" data-setting="${key}">${options.map(([value, label]) => `<button data-value="${esc(value)}" class="${String(current) === String(value) ? 'on' : ''}">${label}</button>`).join('')}</div>`;
 
@@ -318,12 +370,16 @@ export function openSettings() {
         <button class="btn" data-import>${icon('upload', 18)}Restore</button>
       </div>
       <div class="settings-row">
-        <div>Sample content<small>A few example tasks, notes and habits to look around with.</small></div>
+        <div>About Meridian<small>Open source under the MIT license. Runs 100% offline.<br><code style="user-select:all">github.com/FriendlyUser/meridian</code></small></div>
+        <button class="btn" data-about>Open repository</button>
+      </div>
+      <div class="settings-row">
+        <div>Sample content<small>Adds a few example tasks, notes and habits. Does not delete anything.</small></div>
         <button class="btn" data-sample>Add samples</button>
       </div>
       <div class="settings-row">
-        <div>Erase everything<small>Deletes all tasks, notes, events, calendars, habits and history from this device.</small></div>
-        <button class="btn danger" data-erase>${icon('trash', 18)}Erase</button>
+        <div>Erase everything<small>Deletes all your data from this device. Back up first — this cannot be undone.</small></div>
+        <button class="btn danger" data-erase>${icon('trash', 18)}Erase everything</button>
       </div>`;
   };
   draw();
@@ -382,13 +438,10 @@ export function openSettings() {
       store.commit('settings');
       toast('Sample content added.');
       draw();
+    } else if (pick('about')) {
+      await openRepository();
     } else if (pick('erase')) {
-      if (await confirmDialog('This cannot be undone. Make a backup first if there is anything you want to keep.', { title: 'Erase everything on this device?', ok: 'Erase everything' })) {
-        store.reset();
-        applyTheme();
-        toast('Everything was erased.');
-        draw();
-      }
+      openEraseDialog(draw);
     }
   });
   body.addEventListener('change', (e) => {

@@ -35,19 +35,24 @@ function monthGrid() {
     const d = addDays(start, i);
     const events = eventsOn(d);
     const tasks = sortTasks(tasksOn(d)).sort((a, b) => Number(a.done) - Number(b.done));
+    const eventLabel = (e) => `${e.title} · ${calName(e)}`;
     const chips = [
-      ...events.map((e) => `<span class="cal-chip" data-ev="${e.id}" style="--c: ${colorVar(eventColor(e))}" title="${esc(calTitle(e))}">${esc(e.title)}</span>`),
+      ...events.map((e) => `<span class="cal-chip" data-ev="${e.id}" style="--c: ${colorVar(eventColor(e))}" title="${esc(eventLabel(e))}" role="img" aria-label="${esc(eventLabel(e))}">${esc(e.title)}</span>`),
       ...tasks.map((t) => `<span class="cal-chip task ${t.done ? 'done' : ''}">${esc(t.title)}</span>`),
     ];
     const shown = chips.length > 3 ? chips.slice(0, 2) : chips;
     const count = events.length + tasks.length;
+    const when = fmtDate(d, { long: true });
     return `
-      <button class="cal-cell ${d.slice(0, 7) === cursor.slice(0, 7) ? '' : 'out'} ${d === day ? 'today' : ''} ${d === sel ? 'sel' : ''}" data-date="${d}"
-        aria-label="${esc(fmtDate(d, { long: true }))}${count ? `, ${count} item${count === 1 ? '' : 's'}` : ''}" aria-pressed="${d === sel}">
-        <span class="cal-top"><span class="cal-num">${parseYmd(d).getDate()}</span>${journalFor(d) ? `<span class="cal-marks" title="Journal note">${icon('note', 13)}</span>` : ''}</span>
-        ${shown.join('')}
-        ${chips.length > shown.length ? `<span class="cal-more">+${chips.length - shown.length} more</span>` : ''}
-      </button>`;
+      <div class="cal-day">
+        <button class="cal-cell ${d.slice(0, 7) === cursor.slice(0, 7) ? '' : 'out'} ${d === day ? 'today' : ''} ${d === sel ? 'sel' : ''}" data-date="${d}"
+          aria-label="${esc(when)}${count ? `, ${count} item${count === 1 ? '' : 's'}` : ''}" aria-pressed="${d === sel}">
+          <span class="cal-top"><span class="cal-num">${parseYmd(d).getDate()}</span>${journalFor(d) ? `<span class="cal-marks" title="Journal note">${icon('note', 13)}</span>` : ''}</span>
+          ${shown.join('')}
+          ${chips.length > shown.length ? `<span class="cal-more">+${chips.length - shown.length} more</span>` : ''}
+        </button>
+        ${d === sel ? `<button type="button" class="cal-add" data-new-event-day="${d}" aria-label="New event on ${esc(when)}" title="New event on ${esc(when)}">${icon('plus', 14)}</button>` : ''}
+      </div>`;
   });
 
   return `
@@ -82,7 +87,7 @@ function weekGrid() {
         <button class="wk-head" data-date="${d}" aria-label="${esc(fmtDate(d, { long: true }))}" aria-pressed="${d === sel}">
           <span>${WEEKDAYS[parseYmd(d).getDay()].slice(0, 3)}</span><b>${parseYmd(d).getDate()}</b>
         </button>
-        <div class="wk-allday">${allDay.map((e) => `<button class="cal-chip" data-ev="${e.id}" style="--c: ${colorVar(eventColor(e))}" title="${esc(calTitle(e))}">${esc(e.title)}</button>`).join('')}</div>
+        <div class="wk-allday">${allDay.map((e) => `<button class="cal-chip" data-ev="${e.id}" style="--c: ${colorVar(eventColor(e))}" title="${esc(`${e.title} · ${calName(e)}`)}" aria-label="${esc(`${e.title} · ${calName(e)}`)}">${esc(e.title)}</button>`).join('')}</div>
         <div class="wk-body" data-slot-date="${d}" style="height:${height}px">
           ${lines}
           ${blocks}
@@ -203,6 +208,11 @@ export function mount(el, param) {
       return;
     }
     if (pick('manage-calendars')) { saveJournal.flush(); openCalendarManager({ onClose: render }); return; }
+    if (pick('new-event-day')) {
+      saveJournal.flush();
+      newEvent(pick('new-event-day').dataset.newEventDay);
+      return;
+    }
     if (pick('date')) {
       sel = pick('date').dataset.date;
       if (sel.slice(0, 7) !== cursor.slice(0, 7)) cursor = `${sel.slice(0, 7)}-01`;

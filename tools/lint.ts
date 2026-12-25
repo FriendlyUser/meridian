@@ -54,11 +54,16 @@ function stripComments(code) {
   return out;
 }
 
+/** The single allowlisted user-initiated URL, permitted only in this one file. */
+const ALLOWED_URL = 'https://github.com/FriendlyUser/meridian';
+const ALLOWED_URL_FILE = 'src/platform/RepositoryLink.ts';
+const REMOTE_IMPORT = /\bimport\s*\(\s*['"`]\s*(?:https?:)?\/\//i;
+
 // Offline invariants: the app must never reach the network or log debug output.
 const RULES: Array<[RegExp, string]> = [
   [/\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|importScripts|RTCPeerConnection|WebTransport|RTCDataChannel)\b/, 'no network API (Meridian is 100% offline)'],
   [/\bsendBeacon\b/, 'no network telemetry'],
-  [/\bimport\s*\(\s*['"`]\s*(?:https?:)?\/\//i, 'no remote dynamic import'],
+  [REMOTE_IMPORT, 'no remote dynamic import'],
   [/https?:\/\//, 'no external URL in app code'],
   [/\bconsole\.log\s*\(/, 'use console.warn/error, not console.log'],
   [/\bdebugger\b/, 'no debugger statement'],
@@ -68,8 +73,16 @@ const RULES: Array<[RegExp, string]> = [
 export function lintSource(code: string, file: string): string[] {
   const problems: string[] = [];
   const clean = stripComments(code);
-  for (const [lineNo, line] of clean.split('\n').entries()) {
+  const allowed = file === ALLOWED_URL_FILE;
+  // Strip only that exact quoted literal in RepositoryLink.ts before applying
+  // the rules; any other URL (including this one in any other file) still fails.
+  const stripped = allowed
+    ? clean.split(`'${ALLOWED_URL}'`).join("''").split(`"${ALLOWED_URL}"`).join('""')
+    : clean;
+  const lines = clean.split('\n');
+  for (const [lineNo, line] of stripped.split('\n').entries()) {
     for (const [re, why] of RULES) if (re.test(line)) problems.push(`${file}:${lineNo + 1}: ${why}`);
+    if (allowed && REMOTE_IMPORT.test(lines[lineNo])) problems.push(`${file}:${lineNo + 1}: no remote dynamic import`);
   }
   return problems;
 }

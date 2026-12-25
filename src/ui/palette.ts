@@ -68,8 +68,8 @@ export function openPalette() {
     title: 'Search',
     className: 'palette',
     body: `
-      <div class="pal-input">${icon('search')}<input type="text" placeholder="Search, or type a task and press Enter" autocomplete="off" enterkeyhint="go" aria-label="Search" autofocus></div>
-      <div class="pal-list" role="listbox" aria-label="Results"></div>`,
+      <div class="pal-input">${icon('search')}<input type="text" role="combobox" aria-expanded="true" aria-haspopup="listbox" aria-controls="pal-results" aria-autocomplete="list" placeholder="Search, or type a task and press Enter" autocomplete="off" enterkeyhint="go" aria-label="Search" autofocus></div>
+      <div class="pal-list" id="pal-results" role="listbox" aria-label="Results"></div>`,
   });
   modal.el.querySelector('.modal-head').remove();
   modal.body.style.padding = '0';
@@ -82,11 +82,13 @@ export function openPalette() {
     const all = results(input.value);
     rows = all.filter((r) => !r.group);
     sel = Math.min(sel, Math.max(0, rows.length - 1));
+    if (rows[sel]) input.setAttribute('aria-activedescendant', `pal-opt-${sel}`);
+    else input.removeAttribute('aria-activedescendant');
     let i = -1;
     list.innerHTML = all.map((r) => {
       if (r.group) return `<div class="pal-group">${esc(r.group)}</div>`;
       i++;
-      return `<button class="pal-item ${i === sel ? 'sel' : ''}" data-i="${i}" role="option" aria-selected="${i === sel}">${icon(r.icon || 'right', 18)}<span>${esc(r.label)}</span>${r.small ? `<small>${esc(r.small)}</small>` : r.keys ? `<small class="kbd" style="margin-left:auto">${esc(r.keys)}</small>` : ''}</button>`;
+      return `<button id="pal-opt-${i}" class="pal-item ${i === sel ? 'sel' : ''}" data-i="${i}" role="option" aria-selected="${i === sel}">${icon(r.icon || 'right', 18)}<span>${esc(r.label)}</span>${r.small ? `<small>${esc(r.small)}</small>` : r.keys ? `<small class="kbd" style="margin-left:auto">${esc(r.keys)}</small>` : ''}</button>`;
     }).join('');
   };
   const run = (i) => {

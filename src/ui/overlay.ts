@@ -34,7 +34,39 @@ export interface MenuItem {
 }
 
 const root = (): HTMLElement => document.getElementById('overlays') as HTMLElement;
-const stack: Array<{ close: () => void }> = [];
+const stack: Array<{ close: () => void; el: HTMLElement }> = [];
+
+/** Keep the page out of the tab order and accessibility tree while any overlay is open. */
+function syncAppInert(): void {
+  const app = document.getElementById('app');
+  if (!app) return;
+  const locked = stack.length > 0;
+  app.toggleAttribute('inert', locked);
+  if (locked) app.setAttribute('aria-hidden', 'true');
+  else app.removeAttribute('aria-hidden');
+}
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+function focusableIn(el: HTMLElement): HTMLElement[] {
+  return Array.from(el.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((n) => n.getClientRects().length > 0 && !n.closest('[hidden], [inert]'));
+}
+
+// Tab and Shift+Tab cycle inside the topmost modal or menu.
+if (typeof document !== 'undefined') document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab' || !stack.length) return;
+  const top = stack[stack.length - 1].el;
+  const items = focusableIn(top);
+  if (!items.length) { e.preventDefault(); return; }
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement as HTMLElement | null;
+  if (e.shiftKey) {
+    if (active === first || !items.includes(active)) { e.preventDefault(); last.focus(); }
+  } else if (active === last || !items.includes(active)) {
+    e.preventDefault();
+    first.focus();
+  }
+});
 
 export function openModal({ title = '', body = '', footer = '', className = '', onClose }: ModalOptions = {}): Modal {
   const el = h(`
@@ -50,12 +82,13 @@ export function openModal({ title = '', body = '', footer = '', className = '', 
 
   const previous = document.activeElement as HTMLElement | null;
   let pressedBackdrop = false;
-  const entry = { close };
+  const entry = { close, el };
   function close(): void {
     const i = stack.indexOf(entry);
     if (i < 0) return;
     stack.splice(i, 1);
     el.remove();
+    syncAppInert();
     onClose?.();
     if (previous?.isConnected) previous.focus({ preventScroll: true });
   }
@@ -68,6 +101,7 @@ export function openModal({ title = '', body = '', footer = '', className = '', 
   });
   root().append(el);
   stack.push(entry);
+  syncAppInert();
   const first = (el.querySelector('[autofocus]') || el.querySelector('.modal-body input, .modal-body textarea, .modal-body select, .modal-foot .primary')) as HTMLElement | null;
   first?.focus({ preventScroll: true });
   return { el, body: bodyEl, close };
@@ -105,7 +139,9 @@ export function popMenu(anchor: Element, items: MenuItem[]): { close: () => void
       stack.splice(i, 1);
       backdrop.remove();
       menu.remove();
+      syncAppInert();
     },
+    el: menu,
   };
   backdrop.addEventListener('pointerdown', (e) => { e.preventDefault(); entry.close(); });
   root().append(backdrop, menu);
@@ -115,6 +151,7 @@ export function popMenu(anchor: Element, items: MenuItem[]): { close: () => void
   menu.style.left = `${clamp(a.right - m.width < 8 ? a.left : a.right - m.width, 8, window.innerWidth - m.width - 8)}px`;
   menu.style.top = `${below ? a.bottom + 6 : Math.max(8, a.top - m.height - 6)}px`;
   stack.push(entry);
+  syncAppInert();
   (menu.querySelector('.menu-item') as HTMLElement | null)?.focus();
   return entry;
 }
