@@ -1,7 +1,7 @@
 # Signed Google Play release.
 #
 # Two ways to run:
-#   * push a version tag (v1.1.1) -> builds, signs and publishes to the "internal" track
+#   * push a version tag (v1.1.1) -> builds, signs and publishes straight to "production"
 #   * Actions -> "Android release" -> pick a track (internal/alpha/beta/production)
 #     and an optional staged rollout for production.
 #
@@ -28,7 +28,7 @@ on:
       track:
         description: 'Play track to publish to'
         required: true
-        default: internal
+        default: production
         type: choice
         options: [internal, alpha, beta, production]
       rollout:
@@ -123,7 +123,7 @@ jobs:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
-          TRACK: ${{ inputs.track || 'internal' }}
+          TRACK: ${{ inputs.track || 'production' }}
           ROLLOUT: ${{ inputs.rollout || '1' }}
         run: |
           if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then

@@ -21,7 +21,7 @@ KIT="${ANDROID_RELEASE_KIT:-/home/david/claude_space/android-release}"
 
 VERSION=""
 PUBLISH=""
-TRACK="internal"
+TRACK="production"
 ROLLOUT="1"
 while [[ $# -gt 0 ]]; do
   case "$1" in

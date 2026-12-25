@@ -54,7 +54,7 @@ linked in Play Console before the API will accept releases.
 
 ## Cutting a release
 
-**Tag push** (automatic → `internal` track):
+**Tag push** (automatic → straight to `production` at 100%):
 
 ```bash
 git tag v1.1.1 && git push origin v1.1.1
@@ -68,7 +68,7 @@ Actions → **Android release** → Run workflow → pick `version_name`, `versi
 
 ```bash
 tools/android/release.sh 1.1.1                      # signed AAB in release/android/
-tools/android/release.sh 1.1.1 --publish internal   # also upload via Play API
+tools/android/release.sh 1.1.1 --publish           # also upload straight to production
 tools/android/release.sh 1.1.1 --publish production --rollout 0.1
 ```
 
@@ -80,22 +80,13 @@ or `GOOGLE_APPLICATION_CREDENTIALS` in the environment.
 
 ## Promotion pattern
 
-1. `internal` — every tag push lands here first; install the debug APK from the
-   artifact or the Play testing link and work through `docs/ANDROID.md`'s checklist.
-2. `alpha` / `beta` — dispatch **Android release** with the same `versionName` and a
-   new `versionCode` (or promote the existing release in Play Console without a new
-   build).
-3. `production` — dispatch with `rollout: 0.1`, watch crash reports and ratings,
-   then raise the rollout to `1` (in Play Console or by promoting the release).
-4. **Rollback**: Play will not lower or reuse a `versionCode`. Ship a new higher
-   `versionCode` with the fix, or halt a staged rollout in Play Console.
+By default every release goes **straight to `production` at 100%** (tag push or
+`--publish` with no track). If you want to stage a rollout instead:
 
-## Files
-
-| Path | Role |
-|---|---|
-| `.github/workflows/release.yml` | Tag/dispatch release: checks, build, sign, artifact, optional Play upload |
-| `.github/workflows/android.yml` | On-demand unsigned bundle + debug APK (used by `tools/android/release.sh`) |
-| `tools/android/release.sh` | Local helper: trigger GitHub build, sign with the local upload key, optional publish |
-| `tools/android/publish-play.ts` | Zero-dependency Play Developer API uploader (RS256 JWT → edits API) |
-| `docs/ANDROID.md` | Native behaviour and on-device test checklist |
+- Dispatch **Android release** with `track: production` and `rollout: 0.1` (10%),
+  watch crash reports and ratings, then raise the rollout to `1` in Play Console
+  or promote the existing release there.
+- `internal`, `alpha` and `beta` are still available on manual dispatch or via
+  `--publish <track>` when you explicitly want a testing track.
+- **Rollback**: Play will not lower or reuse a `versionCode`. Ship a new higher
+  `versionCode` with the fix, or halt a staged rollout in Play Console.

@@ -52,7 +52,7 @@ It needs everything committed and pushed. It then
 1. starts the **Android bundle** workflow,
 2. waits about five minutes and downloads the result,
 3. signs the bundle with the upload key and checks the signature.
-   Add `--publish internal` to upload it to Google Play via the Play Developer API.
+   Add `--publish` to upload it straight to production in Google Play via the Play Developer API (or `--publish internal` for a testing track).
 
 It leaves two files in `release/android/` (not committed):
 
