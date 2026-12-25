@@ -111,7 +111,7 @@ jobs:
             "$VERSION_NAME" "$VERSION_CODE" "$GITHUB_SHA" > out/version.txt
           ls -la out
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: meridian-release-${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}
           path: out/
