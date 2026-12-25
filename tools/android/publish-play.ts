@@ -102,7 +102,9 @@ async function main(): Promise<void> {
   const edit = await request(`${API}/edits`, { method: 'POST' }, token);
   const editId = edit.id as string;
   try {
-    const bundle = await request(`${API}/edits/${editId}/bundles?uploadType=media`, {
+    // Simple media upload uses the /upload/... path with raw AAB bytes (per the
+    // androidpublisher v3 discovery document), not the JSON/REST path.
+    const bundle = await request(`https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${PACKAGE}/edits/${editId}/bundles`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream' },
       body: new Uint8Array(aab),
