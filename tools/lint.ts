@@ -1,12 +1,11 @@
 // Lightweight lint for Meridian: the offline and cleanliness rules that tsc cannot
 // check. No dependencies; run with `npm run lint` (syntax and types: npm run typecheck).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SKIP = new Set(['node_modules', 'dist', '.git', 'release', 'out']);
-const problems = [];
 
 /** Walk a directory and return file paths relative to the repository root. */
 function filesIn(dir) {
@@ -55,37 +54,54 @@ function stripComments(code) {
   return out;
 }
 
-const tsFiles = ['src', 'tests', 'tools'].flatMap(filesIn).filter((f) => f.endsWith('.ts'));
-const srcFiles = filesIn('src').filter((f) => f.endsWith('.ts'));
-
-// 2. Offline invariants: the app must never reach the network or log debug output.
+// Offline invariants: the app must never reach the network or log debug output.
 const RULES: Array<[RegExp, string]> = [
-  [/\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|importScripts)\b/, 'no network API (Meridian is 100% offline)'],
+  [/\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|importScripts|RTCPeerConnection|WebTransport|RTCDataChannel)\b/, 'no network API (Meridian is 100% offline)'],
   [/\bsendBeacon\b/, 'no network telemetry'],
+  [/\bimport\s*\(\s*['"`]\s*(?:https?:)?\/\//i, 'no remote dynamic import'],
   [/https?:\/\//, 'no external URL in app code'],
   [/\bconsole\.log\s*\(/, 'use console.warn/error, not console.log'],
   [/\bdebugger\b/, 'no debugger statement'],
 ];
-for (const file of srcFiles) {
-  const code = stripComments(readFileSync(join(ROOT, file), 'utf8'));
-  for (const [lineNo, line] of code.split('\n').entries()) {
+
+/** Check one source file's code against the offline rules; returns "file:line: why" problems. */
+export function lintSource(code: string, file: string): string[] {
+  const problems: string[] = [];
+  const clean = stripComments(code);
+  for (const [lineNo, line] of clean.split('\n').entries()) {
     for (const [re, why] of RULES) if (re.test(line)) problems.push(`${file}:${lineNo + 1}: ${why}`);
   }
+  return problems;
 }
 
-// 3. The web entry must not load anything from outside the app either.
-for (const file of ['index.html', 'css/style.css']) {
-  const code = readFileSync(join(ROOT, file), 'utf8');
-  for (const [lineNo, line] of code.split('\n').entries()) {
-    // SVG's XML namespace inside the inline favicon is an identifier, not a request.
-    const cleaned = line.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, '');
-    if (/https?:\/\/|\bsrc\s*=\s*['"]\/\//.test(cleaned)) problems.push(`${file}:${lineNo + 1}: no external asset`);
+/** Run the full repository lint; call only when this script is executed directly. */
+export function lintRepo(): string[] {
+  const problems: string[] = [];
+  const tsFiles = ['src', 'tests', 'tools'].flatMap(filesIn).filter((f) => f.endsWith('.ts'));
+  const srcFiles = filesIn('src').filter((f) => f.endsWith('.ts'));
+  for (const file of srcFiles) {
+    problems.push(...lintSource(readFileSync(join(ROOT, file), 'utf8'), file));
   }
+
+  // The web entry must not load anything from outside the app either.
+  for (const file of ['index.html', 'css/style.css']) {
+    const code = readFileSync(join(ROOT, file), 'utf8');
+    for (const [lineNo, line] of code.split('\n').entries()) {
+      // SVG's XML namespace inside the inline favicon is an identifier, not a request.
+      const cleaned = line.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, '');
+      if (/https?:\/\/|\bsrc\s*=\s*['"]\/\//.test(cleaned)) problems.push(`${file}:${lineNo + 1}: no external asset`);
+    }
+  }
+  return problems;
 }
 
-if (problems.length) {
-  console.error(`Lint failed (${problems.length} issue${problems.length === 1 ? '' : 's'}):`);
-  for (const p of problems) console.error(`  - ${p}`);
-  process.exit(1);
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const problems = lintRepo();
+  const tsFiles = ['src', 'tests', 'tools'].flatMap(filesIn).filter((f) => f.endsWith('.ts'));
+  if (problems.length) {
+    console.error(`Lint failed (${problems.length} issue${problems.length === 1 ? '' : 's'}):`);
+    for (const p of problems) console.error(`  - ${p}`);
+    process.exit(1);
+  }
+  console.log(`Lint ok: ${tsFiles.length} TypeScript files checked, offline rules clean.`);
 }
-console.log(`Lint ok: ${tsFiles.length} TypeScript files checked, offline rules clean.`);

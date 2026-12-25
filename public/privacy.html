@@ -16,26 +16,31 @@
 <body>
 <main>
   <h1>Meridian — Privacy Policy</h1>
-  <p class="date">Effective 24 November 2026. Applies to the Meridian app on the web and on Android (io.github.friendlyuser.meridian).</p>
+  <p class="date">Effective 25 December 2026. Applies to the Meridian app on the web and on Android (io.github.friendlyuser.meridian).</p>
 
   <h2>The short version</h2>
-  <p>Meridian does not collect, store, share or sell any personal information. It has no accounts, no advertising, no analytics and no in-app purchases.</p>
+  <p>Meridian does not collect, store, share or sell any personal information. It has no accounts, no advertising, no analytics and no in-app purchases. Everything it does with your data happens on your own device, and it has no cloud backup.</p>
 
   <h2>What stays on your device</h2>
-  <p>Your tasks, notes, events, habits, focus history and settings are kept on your own device, in the app's (or your browser's) local storage. They are never sent to the developer or to anyone else. Deleting the app's data, or clearing the site's data in your browser, removes them.</p>
+  <p>Your tasks, notes, events, multiple colour-coded calendars, habits, focus history and settings are kept on your own device, in the app's (or your browser's) local storage. They are never sent to the developer or to anyone else. Deleting the app's data, or clearing the site's data in your browser, removes them.</p>
   <p>Notes you lock are encrypted on your device with a key made from your passcode. The passcode is not stored and cannot be recovered by anyone.</p>
   <p>A backup file is created only when you ask for one, and goes only where you choose to save or share it.</p>
-  <p>On Android, if you have device backup turned on, Android may include the app's data in the backup it keeps in your own Google account, so that it returns when you reinstall the app or move to a new phone. That backup is made by Android and governed by Google's privacy policy; the developer has no access to it.</p>
+  <p><strong>There is no cloud backup.</strong> On Android, the app's data is excluded from Android's device and Google account backup (<code>allowBackup="false"</code>). Your data is not copied to Google's backup service or to any other cloud, and it does not return automatically when you reinstall the app or move to a new phone. To keep a copy, use Settings → <em>Back up</em> and save or share the <code>.json</code> file yourself; Settings → <em>Restore</em> reads it back on the device you choose. Clearing the app's or browser's storage erases your data permanently.</p>
 
-  <h2>Permissions</h2>
-  <p>The Android app asks to show notifications only if you turn on reminders. Reminders are scheduled on the device itself.</p>
-  <p>The Android app asks for access to your calendar only if you use Settings → Phone calendar. It uses that access for three things: to list the calendars on your phone so you can choose one, to add your Meridian events and open tasks to the calendar you chose, and to find the entries it added there earlier so it can update or remove them. Each entry it adds ends with a short "From Meridian" reference, which is how it recognises its own. It does not read, change or delete anything else in your calendars, and nothing it reads is stored or sent anywhere.</p>
+  <h2>Permissions and notifications</h2>
+  <p>The Android app asks to show notifications only if you turn on reminders or phone calendar notifications. Reminders for tasks and events, and the notification when your focus timer ends, are scheduled and delivered on the device itself.</p>
+  <p>The Android app asks for access to your calendar only if you use Settings → <em>Phone calendars</em>. It uses that access to list the calendars on your phone so you can choose one, to add your Meridian events and open tasks to the calendar you chose, to find the entries it added there earlier so it can update or remove them, and — only if you explicitly turn on the optional <em>Phone calendar notifications</em> — to read upcoming entries from the phone's own calendars so it can schedule local notifications for them. When it does that, it skips entries Meridian exported so nothing is notified twice. Nothing it reads is stored in Meridian or sent anywhere, and you can turn those notifications off at any time.</p>
 
-  <h2>Exporting to your calendar</h2>
-  <p>When you export, copies of your events and open tasks (their titles, notes, places, list names, days and times) are written into the calendar you chose on your phone. From then on they are part of that calendar. If it belongs to an account such as your Google account, Android's own sync sends them to that account's provider (for example Google Calendar), under that provider's privacy policy. Meridian itself does not send them; the developer never receives them. Settings → Phone calendar → Remove takes the copies back out.</p>
+  <h2>Exporting to your phone's calendar</h2>
+  <p>You can connect each of your Meridian calendars (each with its own colour, visibility and reminder lead time) to a phone calendar of your choosing, and connect your tasks to a phone calendar separately. When you export, copies of your events and open tasks (their titles, notes, places, list names, days and times) are written into the calendar you chose for that mapping. From then on they are part of that calendar.</p>
+  <p>Each entry Meridian adds ends with a short "From Meridian" reference, which is how it recognises its own entries. It only updates or removes entries carrying that reference, and only for the mapping involved; it does not change or delete anything else in your calendars. Settings → <em>Phone calendars</em> → <em>Remove</em> takes the copies back out.</p>
+  <p>If a connected calendar belongs to an account such as your Google account, Android's own sync sends those entries to that account's provider (for example Google Calendar), under that provider's privacy policy. Meridian itself makes no network request for this; the developer never receives them.</p>
+
+  <h2>Calendar files</h2>
+  <p>Settings → <em>Calendars</em> lets you export a calendar to a local <code>.ics</code> or <code>.json</code> file and reimport calendar files later. Files are written and read on your device using the download, share sheet or file chooser that you choose. Meridian never uploads them, and the developer never receives them. Importing a file only adds or merges events into your own local calendars.</p>
 
   <h2>Network use</h2>
-  <p>The Android app runs entirely offline. It asks for the Internet permission only because the system component that displays the app requires it; the app does not contact any server. Exporting to your calendar does not change this: the app writes to a calendar on the phone, and any syncing is done by Android.</p>
+  <p>The Android app runs entirely offline. It asks for the Internet permission only because the system component that displays the app requires it; the app does not contact any server. Its content security policy blocks requests to outside addresses. Exporting to your calendar does not change this: the app writes to a calendar on the phone, and any syncing is done by Android.</p>
   <p>The web version is delivered by GitHub Pages. Like any web host, GitHub may log technical details such as your IP address when your browser fetches the page; see <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>. The app itself makes no other requests.</p>
 
   <h2>Children</h2>

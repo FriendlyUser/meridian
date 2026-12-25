@@ -138,8 +138,10 @@ at the top of `css/style.css`.
   Repeating events are written with an RRULE. Repeating tasks export only their current
   day, because Meridian adds the next one when a task is ticked off. Colours are not
   exported: Google calendars accept only their own palette.
-- **Data** is in the app's own storage and is included in Android's device backup
-  (`allowBackup`), which is what brings it back on a new phone.
+- **Data** is in the app's own storage. Android's cloud/device backup is switched off
+  (`android:allowBackup="false"`), so no plaintext WebView storage is copied into a
+  Google account backup or restored onto a new phone. Settings → *Back up* makes a
+  `.json` file you keep and restore yourself.
 - **Permissions**: Internet (required by the WebView; the app contacts nothing),
   notifications (asked only when reminders are turned on), calendar read and write (asked
   only when Settings → *Phone calendar* is first used), start at boot and wake lock
@@ -152,7 +154,11 @@ The steps are the same as for Afterlight (`afterlight/docs/ANDROID.md`): create 
 app in Play Console as an *App* in the *Productivity* category, upload the first bundle
 to Internal testing and accept Play App Signing, then fill in the listing and the App
 content forms. A privacy policy page is in `public/privacy.html`; it is published with
-the site at `<pages url>/privacy.html`. **Read it before using it: it speaks for you,**
+the site at `<pages url>/privacy.html`. It covers the colour-coded calendars, per-calendar
+phone calendar export (including the separate *Tasks* mapping), optional *Phone calendar
+notifications* that read upcoming entries from the phone's own calendars, local `.ics`/`.json`
+calendar file export and reimport, the focus-timer completion notification, and the strict
+no-cloud-backup behaviour (`allowBackup="false"`). **Read it before using it: it speaks for you,**
 and its contact link assumes the repository is `FriendlyUser/meridian`.
 
 Everything the listing needs is in `store/android/`: the text and the form answers in

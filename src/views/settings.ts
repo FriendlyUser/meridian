@@ -37,29 +37,42 @@ export function toggleTheme() {
   store.commit('settings');
 }
 
+const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
+
+function noteBackupMade(): void {
+  (store.data.settings as typeof store.data.settings & { lastBackup?: number | null }).lastBackup = Date.now();
+  store.touch();
+}
+
 async function exportBackup() {
   const name = `meridian-backup-${today()}.json`;
   const text = store.export();
   if (isNative()) {
-    if (await shareFile(name, text)) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      toast('Sharing was not possible, so the backup was copied. Paste it somewhere safe.');
-    } catch {
-      toast('The backup could not be shared from this device.');
-    }
+    const how = await shareFile(name, text);
+    if (how === 'shared') { noteBackupMade(); toast(`Shared ${name} · keep it somewhere safe.`); }
+    else if (how === 'cancelled') toast('Backup cancelled: nothing was saved or shared.');
+    else toast('The backup could not be shared from this device.');
     return;
   }
-  if (download(name, text)) toast(`Saved ${name}`);
+  if (download(name, text)) { noteBackupMade(); toast(`Saved ${name}`); }
+  else toast('The backup could not be saved on this device.');
 }
 
 function importBackup(onDone) {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = 'application/json,.json';
+  let settled = false;
+  const done = () => { if (!settled) { settled = true; input.remove(); } };
+  input.addEventListener('cancel', done);
   input.addEventListener('change', async () => {
     const file = input.files?.[0];
+    done();
     if (!file) return;
+    if (file.size > MAX_BACKUP_BYTES) {
+      toast('That file is too large (maximum 10 MB).');
+      return;
+    }
     let data;
     try {
       data = JSON.parse(await file.text());
@@ -67,9 +80,17 @@ function importBackup(onDone) {
       toast('That file could not be read as a backup.');
       return;
     }
+    let exported: string | null = null;
+    if (data?.exported) {
+      const d = new Date(data.exported);
+      exported = Number.isFinite(d.getTime()) ? d.toLocaleString() : String(data.exported).slice(0, 60);
+    }
+    const origin = data?.app === 'meridian'
+      ? `Meridian backup${exported ? ` exported ${exported}` : ''}`
+      : `Meridian workspace${data?.version != null ? ` (version ${data.version})` : ''}${exported ? ` exported ${exported}` : ''}`;
     const count = (k) => (Array.isArray(data?.[k]) ? data[k].length : 0);
     const ok = await confirmDialog(
-      `The backup holds ${count('tasks')} tasks, ${count('notes')} notes, ${count('events')} events, ${count('calendars')} calendars and ${count('habits')} habits. It will replace everything on this device.`,
+      `${origin}. It holds ${count('tasks')} tasks, ${count('notes')} notes, ${count('events')} events, ${count('calendars')} calendars and ${count('habits')} habits. It will replace everything on this device.`,
       { title: 'Restore this backup?', ok: 'Replace everything', danger: true },
     );
     if (!ok) return;
@@ -79,7 +100,7 @@ function importBackup(onDone) {
       toast('Backup restored.');
       onDone();
     } catch (e: any) {
-      toast(e.message);
+      toast(e.message || 'That file is not a Meridian backup.');
     }
   });
   input.click();
@@ -245,8 +266,9 @@ export function openSettings() {
   const modal = openModal({ title: 'Settings', body: '<div data-body></div>', footer: '<span class="muted" style="font-size:13px">Meridian 1.1 · no account, no server</span><span class="spacer"></span><button class="btn primary" data-close>Done</button>' });
   const body = (modal.body.querySelector('[data-body]') as HTMLElement);
   const draw = () => {
-    const s = store.data.settings;
+    const s = store.data.settings as typeof store.data.settings & { lastBackup?: number | null };
     const kb = Math.max(1, Math.round(store.size() / 1024));
+    const backupNote = s.lastBackup ? ` Last backed up ${ago(s.lastBackup)}.` : ' No backup made yet.';
     const keys = [...store.data.calendars.map((c) => c.id), 'tasks'];
     const shown = canExportToCalendar() ? `
       <div class="settings-row">
@@ -291,7 +313,7 @@ export function openSettings() {
       </div>
       ${shown}
       <div class="settings-row">
-        <div>Your data<small>Stored only on this device (about ${kb.toLocaleString()} KB). Keep a backup: clearing the browser's or the app's storage erases it.</small></div>
+        <div>Your data<small>Stored only on this device (about ${kb.toLocaleString()} KB).${esc(backupNote)} Keep a backup: clearing the browser's or the app's storage erases it.</small></div>
         <button class="btn" data-export>${icon('download', 18)}Back up</button>
         <button class="btn" data-import>${icon('upload', 18)}Restore</button>
       </div>

@@ -3,9 +3,10 @@
 // In the Android app they are handed to the system as local notifications, so they
 // arrive even when the app is closed. Meridian's own reminders respect each
 // calendar's lead time and off switch; optionally, upcoming entries from the
-// phone's own calendars can also raise a notification. Every change simply
-// replaces the whole set with the next few dozen that are due, so there is nothing
-// to keep in step.
+// phone's own calendars can also raise a notification. Changes are applied as a
+// diff against what is already pending: unchanged notifications are left alone,
+// so the app never goes through a moment with nothing scheduled and never churns
+// notifications it did not mean to touch.
 // In a browser tab there is no way to wake a closed page: reminders show only
 // while the tab is open, as a toast and (if allowed) a browser notification.
 
@@ -28,6 +29,14 @@ function idOf(key: string): number {
   return Math.abs(hash) % 2000000000 + 1;
 }
 
+/** When a pending notification is set to fire, as epoch ms (Capacitor may give a Date or string). */
+function scheduledAt(n: any): number | null {
+  const at = n?.schedule?.at ?? n?.schedule;
+  if (at == null) return null;
+  const ms = at instanceof Date ? at.getTime() : typeof at === 'number' ? at : Date.parse(String(at));
+  return Number.isFinite(ms) ? ms : null;
+}
+
 async function plugin() {
   const { LocalNotifications } = await import('@capacitor/local-notifications');
   return LocalNotifications;
@@ -42,7 +51,7 @@ async function systemNotifications(now) {
     ? all.filter((c) => settings.systemCalendars.includes(c.id))
     : all;
   if (!wanted.length) return [];
-  const events = await systemCalendarEvents(1, wanted.map((c) => c.id));
+  const events = await systemCalendarEvents(3, wanted.map((c) => c.id));
   const lead = settings.systemNotificationLead ?? 10;
   return events.map((ev) => {
     // Android stores all-day entries as midnight UTC; notify at nine on that local day.
@@ -115,27 +124,53 @@ async function syncTimer(): Promise<void> {
 const syncNative = debounce(async () => {
   try {
     const notifications = await plugin();
-    const pending = await notifications.getPending();
-    if (pending.notifications.length) await notifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
-    if (!enabled()) return;
     const now = new Date();
-    const next = upcomingReminders(now, 14, 40).map((r) => ({ ...r, id: idOf(`m:${r.key}`) }));
-    const system = await systemNotifications(now);
-    const all = [...next, ...system].sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 60);
-    const timerNotice = await timerNotification();
-    if (timerNotice) all.push({ id: timerNotice.id, title: timerNotice.title, body: timerNotice.body, at: timerNotice.note.at });
-    if (!all.length) return;
-    await notifications.schedule({
-      notifications: all.map((r) => ({
-        id: r.id,
-        title: r.title,
-        body: r.body,
-        // Inexact on purpose: exact alarms need a special permission, and a reminder
-        // that is a minute or two late is fine.
-        isExactNotification: false,
-        schedule: { at: r.at, allowWhileIdle: true },
-      })),
-    });
+    // Work out everything we want before touching pending notifications: a kill
+    // mid-sync then leaves either the old set or the new one, never an empty gap.
+    const desired = new Map<number, { id: number; title: string; body: string; at: Date }>();
+    if (enabled()) {
+      const next = upcomingReminders(now, 14, 40).map((r) => ({ ...r, id: idOf(`m:${r.key}`) }));
+      const system = await systemNotifications(now);
+      for (const r of [...next, ...system].sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 60)) {
+        desired.set(r.id, r);
+      }
+      const timerNotice = await timerNotification();
+      if (timerNotice) desired.set(timerNotice.id, { id: timerNotice.id, title: timerNotice.title, body: timerNotice.body, at: timerNotice.note.at });
+    }
+    // getPending is scoped to this app, so every id here is one we scheduled.
+    // Keep the ones that still match; cancel only stale or moved ones.
+    const pending = await notifications.getPending();
+    const cancel: Array<{ id: number }> = [];
+    const schedule: Array<{ id: number; title: string; body: string; at: Date }> = [];
+    const seen = new Set<number>();
+    for (const p of pending.notifications || []) {
+      const id = Number(p.id);
+      const want = desired.get(id);
+      const at = scheduledAt(p);
+      seen.add(id);
+      if (!want || (at != null && Math.abs(at - want.at.getTime()) > 1000)) {
+        cancel.push({ id });
+      } else if (at == null) {
+        // Without a readable time we cannot tell whether it is still right.
+        cancel.push({ id });
+        schedule.push(want);
+      }
+    }
+    for (const [id, want] of desired) if (!seen.has(id)) schedule.push(want);
+    if (cancel.length) await notifications.cancel({ notifications: cancel });
+    if (schedule.length) {
+      await notifications.schedule({
+        notifications: schedule.map((r) => ({
+          id: r.id,
+          title: r.title,
+          body: r.body,
+          // Inexact on purpose: exact alarms need a special permission, and a reminder
+          // that is a minute or two late is fine.
+          isExactNotification: false,
+          schedule: { at: r.at, allowWhileIdle: true },
+        })),
+      });
+    }
   } catch (e: any) {
     console.warn(`Reminders: ${e?.message || e}`);
   }

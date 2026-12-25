@@ -4,20 +4,20 @@
 import { isNative } from './Device.ts';
 import { download } from '../core/util.ts';
 import { shareFile } from './Native.ts';
+import { toast } from '../ui/overlay.ts';
+
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 /**
  * Save a calendar file. Returns how it was handed to the person:
- * 'downloaded' | 'shared' | 'copied' | 'failed'.
+ * 'downloaded' | 'shared' | 'failed'. Cancelling the share sheet is a failure,
+ * never a silent clipboard copy of private calendar data. 'copied' remains in the
+ * return type only for callers that still branch on it; it is never produced.
  */
 export async function saveCalendarFile(filename: string, text: string, mime = 'text/calendar'): Promise<'downloaded' | 'shared' | 'copied' | 'failed'> {
   if (isNative()) {
-    if (await shareFile(filename, text)) return 'shared';
-    try {
-      await navigator.clipboard.writeText(text);
-      return 'copied';
-    } catch {
-      return 'failed';
-    }
+    const how = await shareFile(filename, text);
+    return how === 'shared' ? 'shared' : 'failed';
   }
   return download(filename, text, mime) ? 'downloaded' : 'failed';
 }
@@ -32,12 +32,28 @@ export function pickCalendarFile(accept = '.ics,.json,text/calendar,application/
     input.setAttribute('aria-label', 'Choose a calendar file');
     input.dataset.calendarImport = '1';
     document.body.append(input);
-    const done = () => input.remove();
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      input.remove();
+    };
+    input.addEventListener('cancel', () => { done(); resolve(null); });
     input.addEventListener('change', async () => {
       const file = input.files?.[0];
       done();
       if (!file) { resolve(null); return; }
-      resolve({ name: file.name, text: await file.text() });
+      if (file.size > MAX_FILE_BYTES) {
+        toast('That file is too large (maximum 10 MB).');
+        resolve(null);
+        return;
+      }
+      try {
+        resolve({ name: file.name, text: await file.text() });
+      } catch {
+        toast('That file could not be read.');
+        resolve(null);
+      }
     });
     input.click();
   });

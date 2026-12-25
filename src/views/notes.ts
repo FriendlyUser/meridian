@@ -5,7 +5,7 @@
 import { store } from '../core/store.ts';
 import { esc, uid, h, ago, fmtDate, matches, debounce, today } from '../core/util.ts';
 import { TINTS, addNote, noteIsEmpty } from '../core/model.ts';
-import { vaultAvailable, vaultExists, vaultOpen, createVault, unlockVault, lockVault, lockNote, readNote, sealContent } from '../core/vault.ts';
+import { MIN_PASSCODE_LENGTH, vaultAvailable, vaultExists, vaultOpen, vaultWaitMs, createVault, unlockVault, lockVault, lockNote, readNote, sealContent } from '../core/vault.ts';
 import { icon } from '../ui/icons.ts';
 import { viewHead, swatches } from '../ui/parts.ts';
 import { openModal, toast, promptDialog, confirmDialog } from '../ui/overlay.ts';
@@ -109,11 +109,11 @@ async function ensureVault() {
   if (vaultOpen()) return true;
   if (!vaultExists()) {
     const first = await promptDialog('Set a passcode', {
-      type: 'password', ok: 'Next', placeholder: 'At least 4 characters',
-      note: 'This passcode locks notes on this device. It cannot be recovered: without it, locked notes stay locked for good.',
+      type: 'password', ok: 'Next', placeholder: `At least ${MIN_PASSCODE_LENGTH} characters`,
+      note: `Use at least ${MIN_PASSCODE_LENGTH} characters. This passcode locks notes on this device. It cannot be recovered: without it, locked notes stay locked for good.`,
     });
     if (first === null) return false;
-    if (first.length < 4) { toast('Use at least 4 characters.'); return false; }
+    if (first.length < MIN_PASSCODE_LENGTH) { toast(`Use at least ${MIN_PASSCODE_LENGTH} characters.`); return false; }
     const again = await promptDialog('Type the passcode again', { type: 'password', ok: 'Set passcode' });
     if (again === null) return false;
     if (again !== first) { toast('Those did not match. Nothing was changed.'); return false; }
@@ -121,10 +121,15 @@ async function ensureVault() {
     store.commit('notes');
     return true;
   }
+  if (vaultWaitMs() > 0) {
+    toast(`Too many wrong passcodes. Try again in ${Math.ceil(vaultWaitMs() / 1000)} seconds.`, { ms: 5000 });
+    return false;
+  }
   const code = await promptDialog('Enter your passcode', { type: 'password', ok: 'Unlock' });
   if (code === null) return false;
   if (await unlockVault(code)) return true;
-  toast('Wrong passcode.');
+  const wait = Math.ceil(vaultWaitMs() / 1000);
+  toast(wait > 1 ? `Wrong passcode. Try again in ${wait} seconds.` : 'Wrong passcode.', { ms: Math.min(9000, 3000 + wait * 1000) });
   return false;
 }
 

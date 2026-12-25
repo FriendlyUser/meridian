@@ -76,6 +76,8 @@ and `docs/ANDROID.md` for the on-device testing checklist.
 2. **Locked notes stay encrypted at rest.** `core/vault.ts` seals them with
    AES-GCM using a PBKDF2-derived key. The passcode is never stored, never logged
    and cannot be recovered; unsealed plaintext is never written to `localStorage`.
+   The in-memory key is cleared on pause, hidden tab, 15 minutes idle and
+   restore/erase. Android has `allowBackup="false"`: no cloud backup of plaintext.
 3. **Backups stay backward compatible.** `meridian.v1` is the single storage key.
    `normalize()` must upgrade old workspaces safely (missing `calendars`, missing
    `calendarId`, legacy `settings.calendarExport` → `calendarExports.personal`),
@@ -89,7 +91,9 @@ and `docs/ANDROID.md` for the on-device testing checklist.
 5. **Per-device data.** No accounts, no cloud sync, no shared server. Clearing
    app/browser storage erases data, so backups must keep working. Calendar
    `.ics`/`.json` files are written and read locally (download/share/file chooser)
-   and never uploaded.
+   and never uploaded. CSP (`index.html`), `server.allowNavigation: []`
+   (`capacitor.config.json`) and `tools/lint.ts` are defence-in-depth against
+   network access; never weaken them.
 
 ## Coding conventions
 

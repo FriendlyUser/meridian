@@ -126,6 +126,7 @@ export interface Settings {
   vault: { salt: string; check: { iv: string; ct: string } } | null;
   calendarExport: PhoneCalRef | null;
   calendarExports: Record<string, PhoneCalRef>;
+  lastBackup?: number | null;
 }
 
 export interface TimerState {

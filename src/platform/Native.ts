@@ -5,6 +5,7 @@
 import { isNative } from './Device.ts';
 import { store } from '../core/store.ts';
 import { timer } from '../core/timer.ts';
+import { lockVault } from '../core/vault.ts';
 import { closeTop } from '../ui/overlay.ts';
 
 /** Wire the device's back button and the app coming back from the background. */
@@ -19,7 +20,7 @@ export async function initNative() {
       if (location.hash && location.hash !== '#/today') location.hash = '#/today';
       else App.minimizeApp();
     });
-    App.addListener('pause', () => store.flush());
+    App.addListener('pause', () => { store.flush(); lockVault(); });
     // Timers sleep with the app; on return, let the focus timer catch up at once.
     App.addListener('resume', () => timer.tick());
   } catch (e: any) {
@@ -29,20 +30,27 @@ export async function initNative() {
 
 /**
  * Hand a file to the system share sheet (Drive, Files, mail…): a WebView has no
- * downloads of its own. Returns false if sharing is not possible.
+ * downloads of its own. The cached copy is always removed afterwards.
  */
-export async function shareFile(filename, text) {
-  if (!isNative()) return false;
+export async function shareFile(filename: string, text: string): Promise<'shared' | 'cancelled' | 'failed'> {
+  if (!isNative()) return 'failed';
+  let cleanup: (() => Promise<void>) | null = null;
   try {
     const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
     const { Share } = await import('@capacitor/share');
     const { uri } = await Filesystem.writeFile({ path: filename, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 });
-    await Share.share({ title: filename, files: [uri] });
-    return true;
+    cleanup = () => Filesystem.deleteFile({ path: filename, directory: Directory.Cache }).then(() => {});
+    const result = await Share.share({ title: filename, files: [uri] });
+    // Android rejects with "Share canceled"; a resolved call with no chosen
+    // component means the chooser was dismissed without sharing anything.
+    return result && 'activityType' in result ? 'shared' : 'cancelled';
   } catch (e: any) {
-    // Closing the share sheet without choosing anything also lands here; that is not a failure.
-    if (/cancel/i.test(String(e?.message || e))) return true;
+    if (/cancel/i.test(String(e?.message || e))) return 'cancelled';
     console.warn(`Share: ${e?.message || e}`);
-    return false;
+    return 'failed';
+  } finally {
+    if (cleanup) {
+      try { await cleanup(); } catch (e: any) { console.warn(`Share cleanup: ${e?.message || e}`); }
+    }
   }
 }

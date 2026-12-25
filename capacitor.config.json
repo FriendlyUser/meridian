@@ -3,6 +3,9 @@
   "appName": "Meridian",
   "webDir": "dist",
   "backgroundColor": "#f4f1ea",
+  "server": {
+    "allowNavigation": []
+  },
   "android": {
     "backgroundColor": "#f4f1ea"
   },

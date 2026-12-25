@@ -9,6 +9,8 @@ import { debounce, COLORS } from './util.ts';
 import type { Workspace, PhoneCalRef } from './types.ts';
 
 const KEY = 'meridian.v1';
+const CORRUPT_KEY = 'meridian.v1.corrupt';
+const COLLECTIONS = ['lists', 'calendars', 'tasks', 'events', 'notes', 'habits', 'sessions'] as const;
 
 const prefers12h = (): boolean => {
   try {
@@ -55,7 +57,39 @@ export function blank(): Workspace {
   };
 }
 
-const COLLECTIONS = ['lists', 'calendars', 'tasks', 'events', 'notes', 'habits', 'sessions'] as const;
+const bool = (v: any, fallback: boolean): boolean => typeof v === 'boolean' ? v : fallback;
+const num = (v: any, fallback: number, min: number, max: number): number =>
+  v == null || v === '' || typeof v === 'boolean' || !Number.isFinite(Number(v))
+    ? fallback : Math.min(max, Math.max(min, Math.round(Number(v))));
+
+/** Never let a malformed or imported settings value break the UI. */
+function sanitizeSettings(settings: any, base: Workspace['settings']): Workspace['settings'] {
+  const s: Workspace['settings'] & { lastBackup?: number | null } = { ...base, ...(isPlain(settings) ? settings : {}) };
+  s.theme = s.theme === 'light' || s.theme === 'dark' ? s.theme : 'system';
+  s.weekStart = Number(s.weekStart) === 1 ? 1 : 0;
+  s.hour12 = bool(s.hour12, base.hour12);
+  s.reminders = bool(s.reminders, false);
+  s.systemNotifications = bool(s.systemNotifications, false);
+  s.systemNotificationLead = num(s.systemNotificationLead, 10, 0, 1440);
+  s.vault = isPlain(s.vault) && typeof s.vault.salt === 'string' && isPlain(s.vault.check)
+    && typeof s.vault.check.iv === 'string' && typeof s.vault.check.ct === 'string'
+    ? { salt: s.vault.salt, check: { iv: s.vault.check.iv, ct: s.vault.check.ct } }
+    : null;
+  s.focus = {
+    work: num(s.focus?.work, 25, 1, 180),
+    short: num(s.focus?.short, 5, 1, 60),
+    long: num(s.focus?.long, 15, 1, 120),
+    every: num(s.focus?.every, 4, 2, 12),
+    sound: bool(s.focus?.sound, true),
+    auto: bool(s.focus?.auto, false),
+  };
+  s.systemCalendars = Array.isArray(s.systemCalendars)
+    ? s.systemCalendars.map(Number).filter((n) => Number.isFinite(n) && n >= 0)
+    : [];
+  s.lastBackup = Number.isFinite(Number((s as any).lastBackup)) && Number((s as any).lastBackup) > 0
+    ? Number((s as any).lastBackup) : null;
+  return s;
+}
 
 /** Fill in anything a saved or imported workspace lacks, without trusting its shape. */
 export function normalize(raw: any): Workspace {
@@ -65,9 +99,10 @@ export function normalize(raw: any): Workspace {
   for (const key of Object.keys(base) as Array<keyof Workspace>) {
     if (raw[key] !== undefined) (data as any)[key] = raw[key];
   }
-  data.settings = { ...base.settings, ...(isPlain(raw.settings) ? raw.settings : {}) };
-  data.settings.focus = { ...base.settings.focus, ...(isPlain(raw.settings?.focus) ? raw.settings.focus : {}) };
+  data.settings = sanitizeSettings(raw.settings, base.settings);
   data.profile = { xp: Math.max(0, Number(raw.profile?.xp) || 0) };
+  data.version = Number.isFinite(Number(raw.version)) ? Math.max(1, Math.round(Number(raw.version))) : 1;
+  data.seeded = raw.seeded === true;
   for (const key of COLLECTIONS) {
     if (!Array.isArray((data as any)[key])) (data as any)[key] = (base as any)[key];
     (data as any)[key] = (data as any)[key].filter((x: any) => x && typeof x === 'object' && x.id != null);
@@ -91,10 +126,9 @@ export function normalize(raw: any): Workspace {
     lead: c.lead == null || !Number.isFinite(Number(c.lead)) ? null : Math.max(0, Math.round(Number(c.lead))),
   }));
   if (!data.calendars.some((c) => c.id === 'personal')) data.calendars.unshift(base.calendars[0]);
-  if (!data.calendars.some((c) => c.id === data.settings.defaultCalendar)) data.settings.defaultCalendar = data.calendars[0].id;
-  data.settings.reminderLead = Number.isFinite(Number(data.settings.reminderLead)) ? Math.max(0, Math.round(Number(data.settings.reminderLead))) : 10;
-  data.settings.systemNotificationLead = Number.isFinite(Number(data.settings.systemNotificationLead)) ? Math.max(0, Math.round(Number(data.settings.systemNotificationLead))) : 10;
-  if (!Array.isArray(data.settings.systemCalendars)) data.settings.systemCalendars = [];
+  data.settings.defaultCalendar = data.calendars.some((c) => c.id === String(data.settings.defaultCalendar))
+    ? String(data.settings.defaultCalendar) : data.calendars[0].id;
+  data.settings.reminderLead = num(data.settings.reminderLead, 10, 0, 1440);
 
   // Migrate the single phone-calendar export of earlier versions into the per-calendar map.
   const exports: Record<string, PhoneCalRef> = isPlain(data.settings.calendarExports) ? { ...data.settings.calendarExports } : {};
@@ -122,6 +156,7 @@ export function normalize(raw: any): Workspace {
 const listeners = new Set<(source: string) => void>();
 let failed = false;
 let volatile = false;
+let corruptRaw: string | null = null;
 
 function write(): void {
   if (volatile) return; // a demo: nothing it shows or changes is kept
@@ -145,13 +180,27 @@ function emit(source: string): void {
 
 export const store = {
   data: blank() as Workspace,
+  /** True when saved data was unreadable and preserved under meridian.v1.corrupt. */
+  corrupt: false,
+  /** The preserved, unreadable string (in memory) after a corrupt load. */
+  corruptData(): string | null { return corruptRaw; },
 
   load(): boolean {
     let raw: any = null;
-    try {
-      raw = JSON.parse(localStorage.getItem(KEY) || 'null');
-    } catch (e: any) {
-      console.warn(`Saved data could not be read: ${e?.message || e}`);
+    corruptRaw = null;
+    this.corrupt = false;
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(KEY); } catch { /* storage off */ }
+    if (saved) {
+      try {
+        raw = JSON.parse(saved);
+      } catch (e: any) {
+        // Preserve the unreadable string before anything can overwrite it.
+        corruptRaw = saved;
+        this.corrupt = true;
+        try { localStorage.setItem(CORRUPT_KEY, saved); } catch { /* storage off */ }
+        console.warn(`Saved data could not be read: ${e?.message || e}`);
+      }
     }
     this.data = normalize(raw);
     return raw !== null;
@@ -187,12 +236,19 @@ export const store = {
     return () => listeners.delete(fn);
   },
 
-  /** Replace everything (import, reset). Throws if `raw` is not a workspace. */
+  /** Replace everything (import, reset). Throws if `raw` is not a Meridian backup. */
   replace(raw: any): void {
-    if (!isPlain(raw)) throw new Error('That file is not a Meridian backup.');
-    const known = ['notes', 'tasks', 'events', 'habits'].some((k) => Array.isArray(raw[k]));
-    if (!known) throw new Error('That file is not a Meridian backup.');
+    if (!isPlain(raw) || (raw.app !== undefined && raw.app !== 'meridian')) {
+      throw new Error('That file is not a Meridian backup.');
+    }
+    const present = COLLECTIONS.filter((k) => Array.isArray(raw[k]));
+    const full = present.length >= 2 && isPlain(raw.settings);
+    const genuine = raw.app === 'meridian' ? full : Number.isFinite(Number(raw.version)) && raw.version != null && full;
+    if (!genuine) throw new Error('That file is not a Meridian backup.');
     this.data = normalize(raw);
+    this.corrupt = false;
+    corruptRaw = null;
+    try { localStorage.removeItem(CORRUPT_KEY); } catch { /* storage off */ }
     write();
     emit('replace');
   },
@@ -200,6 +256,9 @@ export const store = {
   reset(): void {
     this.data = blank();
     this.data.seeded = true;
+    this.corrupt = false;
+    corruptRaw = null;
+    try { localStorage.removeItem(CORRUPT_KEY); } catch { /* storage off */ }
     write();
     emit('replace');
   },

@@ -2,6 +2,7 @@
 // entirely on this device. This file starts everything and owns the keyboard.
 
 import { store } from './core/store.ts';
+import { lockVault, resetVault, vaultOpen } from './core/vault.ts';
 import { seed, demo } from './core/seed.ts';
 import { timer, MODES, clockText } from './core/timer.ts';
 import { fmtDuration } from './core/util.ts';
@@ -58,6 +59,18 @@ function chime() {
   } catch { /* no audio here; the toast still says it */ }
 }
 
+const IDLE_MS = 15 * 60 * 1000;
+
+/** Make an unreadable saved workspace impossible to miss, without overwriting it. */
+function showCorruptNotice() {
+  const banner = document.createElement('div');
+  banner.setAttribute('role', 'alert');
+  banner.style.cssText = 'position:fixed;left:12px;right:12px;top:12px;z-index:9999;max-width:680px;margin:0 auto;padding:14px 16px;border-radius:12px;background:#8a2c0c;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.3);font:600 14px/1.5 system-ui,sans-serif';
+  banner.textContent = 'Saved data could not be read. The original was preserved (meridian.v1.corrupt) and was not overwritten. Restore a backup from Settings if you have one.';
+  document.body.append(banner);
+  toast('Saved data could not be read; the original was preserved.', { ms: 15000 });
+}
+
 function boot() {
   // index.html?demo shows a made-up, lived-in workspace without reading or saving
   // anything real. tools/android/store-shots.sh takes the store pictures from it.
@@ -68,10 +81,16 @@ function boot() {
     store.startDemo();
     demo(params);
   } else {
-    firstRun = !store.load() && !store.data.seeded;
-    if (firstRun) {
-      seed();
-      store.commit('boot');
+    const loaded = store.load();
+    if (store.corrupt) {
+      // Show this before any sample content is written; the raw string is already preserved.
+      showCorruptNotice();
+    } else {
+      firstRun = !loaded && !store.data.seeded;
+      if (firstRun) {
+        seed();
+        store.commit('boot');
+      }
     }
   }
   initTheme();
@@ -150,8 +169,27 @@ function boot() {
   window.addEventListener('hashchange', () => { baseTitle = document.title; });
 
   store.on((source) => {
-    if (source === 'storage-failed') toast('Could not save: this device’s storage is full or switched off. Back up from Settings.', { ms: 9000 });
+    if (source === 'replace') resetVault();
+    else if (source === 'storage-failed') toast('Could not save: this device’s storage is full or switched off. Back up from Settings.', { ms: 9000 });
   });
+
+  // ---- Privacy: seal locked notes when the tab is hidden or left idle ----
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { store.flush(); lockVault(); }
+  });
+  let idleTimer: ReturnType<typeof setTimeout>;
+  const resetIdle = () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      if (vaultOpen()) {
+        lockVault();
+        toast('Locked notes were sealed after 15 minutes of inactivity.');
+      }
+    }, IDLE_MS);
+  };
+  document.addEventListener('pointerdown', resetIdle, { passive: true });
+  document.addEventListener('keydown', resetIdle);
+  resetIdle();
 
   initNative();
   initReminders();
