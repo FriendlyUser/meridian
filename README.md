@@ -85,3 +85,27 @@ tools/android/release.sh
 How that works, what a first release needs, and what has and has not been tested is in
 [docs/ANDROID.md](docs/ANDROID.md). For automated signed releases and optional Google
 Play publishing on a `v*` tag, see [docs/RELEASE.md](docs/RELEASE.md).
+
+## Privacy at a glance
+
+- No account, no server, no telemetry, no external assets; a Content-Security-Policy
+  and `npm run lint` keep it that way.
+- Locked notes are AES-GCM encrypted at rest (PBKDF2 key from your passcode); the
+  key auto-locks when the app is backgrounded or idle.
+- Android has `allowBackup="false"`: no Google cloud backup of your data.
+- The only external link is Settings → *About Meridian* → *Open repository*, which
+  opens this project in your device's browser only when you tap it.
+- Read the full [Privacy Policy](public/privacy.html).
+
+## Repository & contributing
+
+| Document | What it covers |
+|---|---|
+| [AGENTS.md](AGENTS.md) | Architecture, commands, data model and invariants for coding agents |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, coding rules and PR checklist |
+| [CHANGELOG.md](CHANGELOG.md) | Release history |
+| [docs/ANDROID.md](docs/ANDROID.md) | Native behaviour and on-device test checklist |
+| [docs/RELEASE.md](docs/RELEASE.md) | Versioning, signing secrets and Google Play publishing |
+| [public/privacy.html](public/privacy.html) | Privacy policy for web and Android |
+
+Issues and pull requests are welcome — please use the templates in `.github/`.

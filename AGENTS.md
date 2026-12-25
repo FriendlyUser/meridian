@@ -22,12 +22,12 @@ telemetry and no external request. Read this before changing code.
 | `src/core/ical.ts` | Pure `.ics` (RFC 5545) and Meridian calendar `.json` export/import, `importIntoCalendar()` |
 | `src/ui/` | `shell.ts` router/nav, `parts.ts` shared rows and task/event editors, `calendars.ts` calendar filter/manager and export/import dialogs, `overlay.ts`, `palette.ts` search, `icons.ts` inline SVG |
 | `src/views/` | One module per screen: `today.ts`, `tasks.ts`, `calendar.ts` (month/week), `notes.ts`, `habits.ts`, `focus.ts`, `progress.ts`, `settings.ts` |
-| `src/platform/` | `Device.ts` (`isNative()`), `Native.ts` (back button, share sheet), `Reminders.ts` (local notifications for tasks, events, system calendars and focus timer completion), `CalendarExport.ts` (per-calendar phone export & system calendar reads), `CalendarFiles.ts` (local file download/share/pick) |
-| `android/` | Capacitor project (`io.github.friendlyuser.meridian`, targetSdk 36). Native `CalendarExportPlugin.java` sits beside `MainActivity.java` |
-| `tests/` | `node --test` headless suites for core rules and calendar export |
+| `src/platform/` | `Device.ts` (`isNative()`), `Native.ts` (back button, share sheet), `Reminders.ts` (local notifications for tasks, events, system calendars and focus timer completion), `CalendarExport.ts` (per-calendar phone export & system calendar reads), `CalendarFiles.ts` (local file download/share/pick), `RepositoryLink.ts` (single allowlisted user-initiated source link) |
+| `android/` | Capacitor project (`io.github.friendlyuser.meridian`, targetSdk 36). Native `CalendarExportPlugin.java` and `AboutPlugin.java` sit beside `MainActivity.java` |
+| `tests/` | `node --test` headless suites for core rules, calendar export, vault, timer, store safety and lint |
 | `tools/` | `lint.ts`, `android/release.sh`, `android/publish-play.ts`, icon and store-screenshot scripts |
-| `docs/ANDROID.md`, `store/android/` | Phone release checklist and Play listing assets |
-| `.github/workflows/` | `ci.yml` (every PR), `release.yml` (signed Google Play release), `android.yml` (on-demand unsigned bundle), `pages.yml` (web deploy) |
+| `docs/ANDROID.md`, `docs/RELEASE.md`, `store/android/` | Phone checklist, release pattern and Play listing assets |
+| `.github/` | `workflows/` (`ci.yml`, `release.yml`, `android.yml`, `pages.yml`), `dependabot.yml`, issue/PR templates |
 
 ### Data model (one JSON document)
 `store.data` holds `settings`, `profile`, `lists`, `calendars`, `tasks`,

@@ -315,7 +315,7 @@ const seg = (key, options, current) => `
   <div class="seg" data-setting="${key}">${options.map(([value, label]) => `<button data-value="${esc(value)}" class="${String(current) === String(value) ? 'on' : ''}">${label}</button>`).join('')}</div>`;
 
 export function openSettings() {
-  const modal = openModal({ title: 'Settings', body: '<div data-body></div>', footer: '<span class="muted" style="font-size:13px">Meridian 1.1 · no account, no server</span><span class="spacer"></span><button class="btn primary" data-close>Done</button>' });
+  const modal = openModal({ title: 'Settings', body: '<div data-body></div>', footer: '<span class="muted" style="font-size:13px">Meridian 1.1.1 · no account, no server</span><span class="spacer"></span><button class="btn primary" data-close>Done</button>' });
   const body = (modal.body.querySelector('[data-body]') as HTMLElement);
   const draw = () => {
     const s = store.data.settings as typeof store.data.settings & { lastBackup?: number | null };

@@ -1,6 +1,6 @@
 {
   "name": "meridian",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "Tasks, a day planner, calendar, notes, habits and a focus timer in one offline app. No backend.",
   "type": "module",
