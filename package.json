@@ -31,7 +31,7 @@
   },
   "overrides": {
     "cross-spawn": "^7.1.2",
-    "minimatch": "^11.0.22",
+    "minimatch": "^11.0.31",
     "tar": "^8.2.0"
   }
 }
